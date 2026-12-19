@@ -1,0 +1,185 @@
+{% extends "tienda/panel_base.html" %}
+{% block panel %}
+<h4 class="mb-1"><i class="bi bi-box-arrow-in-down"></i> Entrada de stock</h4>
+<p class="text-muted">Escanea el código de barras de cada producto. Cada escaneo suma 1 pieza. También puedes escribir el nombre.</p>
+
+<form method="post" id="form-entrada" autocomplete="off">
+    {% csrf_token %}
+
+    <div class="input-group input-group-lg mb-2">
+        <span class="input-group-text"><i class="bi bi-upc-scan"></i></span>
+        <input type="text" id="buscador" class="form-control" placeholder="Escanea o escribe nombre y presiona Enter" autofocus>
+    </div>
+    <div id="aviso" class="small mb-2" style="min-height:1.4em"></div>
+    <div id="opciones" class="list-group mb-3"></div>
+
+    <div class="card border-success">
+        <div class="card-header bg-success text-white">Entrada actual</div>
+        <div class="table-responsive">
+            <table class="table align-middle mb-0">
+                <thead>
+                    <tr><th>Producto</th><th class="text-center">Stock actual</th><th style="width:170px">Agregar</th><th></th></tr>
+                </thead>
+                <tbody id="lineas">
+                    <tr id="vacio"><td colspan="4" class="text-muted text-center py-4">Aún no has escaneado nada.</td></tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <div class="d-flex justify-content-between align-items-center mt-3">
+        <div><strong id="total">0</strong> pieza(s)</div>
+        <button type="submit" id="guardar" class="btn btn-success btn-lg" disabled>
+            <i class="bi bi-check2-circle"></i> Guardar entrada
+        </button>
+    </div>
+</form>
+
+{{ catalogo|json_script:"catalogo-data" }}
+
+<script>
+(function () {
+    const URL_NUEVO = "{% url 'panel_producto_nuevo' %}";
+    const catalogo = JSON.parse(document.getElementById("catalogo-data").textContent);
+    const buscador = document.getElementById("buscador");
+    const aviso = document.getElementById("aviso");
+    const opciones = document.getElementById("opciones");
+    const tbody = document.getElementById("lineas");
+    const vacio = document.getElementById("vacio");
+    const totalEl = document.getElementById("total");
+    const guardar = document.getElementById("guardar");
+    const form = document.getElementById("form-entrada");
+
+    function norm(s) { return (s || "").trim().toUpperCase(); }
+
+    function msg(texto, clase) {
+        aviso.textContent = texto;
+        aviso.className = "small mb-2 " + (clase || "");
+    }
+
+    function recalcular() {
+        let t = 0, n = 0;
+        tbody.querySelectorAll("input.cant").forEach(i => {
+            const v = parseInt(i.value, 10);
+            if (v > 0) t += v;
+            n++;
+        });
+        totalEl.textContent = t;
+        guardar.disabled = t === 0;
+        vacio.style.display = n ? "none" : "";
+    }
+
+    function agregar(p) {
+        let fila = tbody.querySelector('tr[data-id="' + p.id + '"]');
+        if (fila) {
+            const inp = fila.querySelector("input.cant");
+            inp.value = (parseInt(inp.value, 10) || 0) + 1;
+        } else {
+            fila = document.createElement("tr");
+            fila.dataset.id = p.id;
+
+            const tdN = document.createElement("td");
+            tdN.textContent = p.nombre;
+            const small = document.createElement("div");
+            small.className = "small text-muted";
+            small.textContent = p.codigo || "sin código";
+            tdN.appendChild(small);
+
+            const tdS = document.createElement("td");
+            tdS.className = "text-center";
+            tdS.textContent = p.stock;
+
+            const tdC = document.createElement("td");
+            const g = document.createElement("div");
+            g.className = "input-group input-group-sm";
+            const menos = document.createElement("button");
+            menos.type = "button"; menos.className = "btn btn-outline-secondary"; menos.textContent = "−";
+            const inp = document.createElement("input");
+            inp.type = "number"; inp.min = "1"; inp.value = "1"; inp.name = "cantidad";
+            inp.className = "form-control text-center cant";
+            const mas = document.createElement("button");
+            mas.type = "button"; mas.className = "btn btn-outline-secondary"; mas.textContent = "+";
+            const hid = document.createElement("input");
+            hid.type = "hidden"; hid.name = "producto_id"; hid.value = p.id;
+            menos.onclick = () => { inp.value = Math.max(1, (parseInt(inp.value, 10) || 1) - 1); recalcular(); };
+            mas.onclick = () => { inp.value = (parseInt(inp.value, 10) || 0) + 1; recalcular(); };
+            inp.addEventListener("input", recalcular);
+            g.append(menos, inp, mas);
+            tdC.append(g, hid);
+
+            const tdX = document.createElement("td");
+            const x = document.createElement("button");
+            x.type = "button"; x.className = "btn btn-sm btn-outline-danger";
+            x.innerHTML = '<i class="bi bi-x-lg"></i>';
+            x.onclick = () => { fila.remove(); recalcular(); buscador.focus(); };
+            tdX.appendChild(x);
+
+            fila.append(tdN, tdS, tdC, tdX);
+            tbody.appendChild(fila);
+        }
+        msg("✔ " + p.nombre, "text-success");
+        recalcular();
+    }
+
+    function buscar() {
+        const q = norm(buscador.value);
+        opciones.innerHTML = "";
+        if (!q) return;
+
+        const exacto = catalogo.find(p => p.codigo && p.codigo === q);
+        if (exacto) { agregar(exacto); buscador.value = ""; return; }
+
+        const coinc = catalogo.filter(p => p.nombre.toUpperCase().includes(q)).slice(0, 8);
+        if (coinc.length === 1) { agregar(coinc[0]); buscador.value = ""; return; }
+        if (coinc.length > 1) {
+            msg("Elige uno:", "text-muted");
+            coinc.forEach(p => {
+                const b = document.createElement("button");
+                b.type = "button"; b.className = "list-group-item list-group-item-action";
+                b.textContent = p.nombre + (p.codigo ? "  (" + p.codigo + ")" : "");
+                b.onclick = () => { agregar(p); opciones.innerHTML = ""; buscador.value = ""; buscador.focus(); };
+                opciones.appendChild(b);
+            });
+            return;
+        }
+                const texto = buscador.value.trim();
+        const pareceCodigo = /^[A-Za-z0-9.\-]{6,}$/.test(texto) && /\d/.test(texto);
+
+        aviso.className = "mb-2";
+        aviso.innerHTML = "";
+        const caja = document.createElement("div");
+        caja.className = "alert alert-warning d-flex justify-content-between align-items-center flex-wrap gap-2 mb-0";
+        const t = document.createElement("span");
+        t.textContent = pareceCodigo
+            ? "⚠ El código " + texto + " no está registrado."
+            : "⚠ No hay productos que coincidan con «" + texto + "».";
+        const a = document.createElement("a");
+        a.className = "btn btn-dark btn-sm";
+        a.textContent = "+ Registrar producto" + (pareceCodigo ? " con este código" : "");
+        a.href = URL_NUEVO + (pareceCodigo ? "?codigo=" + encodeURIComponent(texto) : "");
+        caja.append(t, a);
+        aviso.appendChild(caja);
+        buscador.select();
+    }
+
+    buscador.addEventListener("keydown", e => {
+        if (e.key === "Enter") { e.preventDefault(); buscar(); }
+    });
+    form.addEventListener("keydown", e => {
+        if (e.key === "Enter" && e.target.tagName === "INPUT") e.preventDefault();
+    });
+    document.addEventListener("keydown", e => {
+        const t = e.target.tagName;
+        if (t !== "INPUT" && t !== "TEXTAREA" && t !== "SELECT" && e.key.length === 1 && !e.ctrlKey && !e.metaKey) {
+            buscador.focus();
+        }
+    });
+    const pre = new URLSearchParams(location.search).get("producto");
+    if (pre) {
+        const p = catalogo.find(x => String(x.id) === pre);
+        if (p) agregar(p);
+    }
+    recalcular();
+})();
+</script>
+{% endblock %}

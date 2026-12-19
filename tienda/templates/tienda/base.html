@@ -1,0 +1,712 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+
+    <title>{% block titulo %}Secret Store in the Hood{% endblock %}</title>
+
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+
+    <style>
+
+        /* ---- General ---- */
+
+        img {
+            max-width: 100%;
+        }
+
+        .logo {
+            height: 52px;
+            width: auto;
+        }
+
+        @media (min-width: 992px) {
+            .logo {
+                height: 75px;
+            }
+        }
+
+        @media (max-width: 575.98px) {
+            .btn {
+                padding-top: .45rem;
+                padding-bottom: .45rem;
+            }
+
+            .carousel-caption {
+                padding: .25rem .5rem;
+                font-size: .8rem;
+            }
+
+            .card-title {
+                font-size: .9rem;
+            }
+        }
+
+        /* ---- Encabezado ---- */
+
+        .header-contenido {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 18px;
+        }
+
+        /* ---- Buscador ---- */
+
+        .buscador-header {
+            flex: 1;
+            min-width: 180px;
+            max-width: 650px;
+        }
+
+        .buscador-header input {
+            border-radius: 8px;
+        }
+
+        .buscador-header button {
+            border-radius: 8px;
+            min-width: 44px;
+        }
+
+        @media (min-width: 992px) {
+            .buscador-header input,
+            .buscador-header button {
+                height: 42px;
+            }
+        }
+
+        /* ---- Botones de navegación ---- */
+
+        .botones-header {
+            display: flex;
+            align-items: center;
+            justify-content: flex-end;
+            flex-wrap: nowrap;
+            gap: 8px;
+            white-space: nowrap;
+        }
+
+        .botones-header .btn {
+            border-radius: 7px;
+            padding: 9px 13px;
+            font-size: 13px;
+            transition: all .2s ease;
+        }
+
+        .botones-header .btn:hover {
+            transform: translateY(-2px);
+        }
+
+        .botones-header .saludo-header {
+            color: white;
+            font-size: 13px;
+            white-space: nowrap;
+        }
+
+        /* Ajuste para pantallas medianas */
+        @media (min-width: 992px) and (max-width: 1199px) {
+            .header-contenido {
+                gap: 10px;
+            }
+
+            .botones-header {
+                gap: 5px;
+            }
+
+            .botones-header .btn {
+                padding: 8px 9px;
+                font-size: 12px;
+            }
+        }
+
+        /* ---- Franja de navegación (computadora) ---- */
+
+        .franja-nav a {
+            opacity: .9;
+        }
+
+        .franja-nav a:hover {
+            opacity: 1;
+            text-decoration: underline !important;
+        }
+
+        /* ---- Redes sociales flotantes ---- */
+
+        .redes-flotantes {
+            position: fixed;
+            left: 0;
+            top: 50%;
+            transform: translateY(-50%);
+            z-index: 1030;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .redes-titulo {
+            background: #222;
+            color: white;
+            font-size: 12px;
+            font-weight: bold;
+            padding: 10px 8px;
+            text-align: center;
+            width: 115px;
+            border-top-right-radius: 8px;
+        }
+
+        .redes-flotantes a {
+            width: 52px;
+            height: 52px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #fff;
+            font-size: 1.6rem;
+            text-decoration: none;
+            transition: width .2s;
+        }
+
+        .redes-flotantes a:hover {
+            width: 62px;
+            color: #fff;
+        }
+
+        .redes-flotantes a:first-of-type {
+            border-top-right-radius: 0;
+        }
+
+        .redes-flotantes a:last-child {
+            border-bottom-right-radius: 8px;
+        }
+
+        .red-tiktok {
+            background: #000;
+        }
+
+        .red-instagram {
+            background: linear-gradient(45deg, #f09433, #dc2743, #bc1888);
+        }
+
+        .red-facebook {
+            background: #1877f2;
+        }
+
+        /* ---- Botón de cotizaciones ---- */
+
+        .boton-cotizar {
+            position: fixed;
+            right: 0;
+            top: 50%;
+            z-index: 1030;
+            transform: translateY(-50%) rotate(180deg);
+            writing-mode: vertical-rl;
+            background: #ffc107;
+            color: #000;
+            font-weight: 600;
+            text-decoration: none;
+            padding: 1rem .55rem;
+            border-radius: 0 8px 8px 0;
+            box-shadow: 0 2px 8px rgba(0,0,0,.2);
+        }
+
+        .boton-cotizar:hover {
+            background: #ffb300;
+            color: #000;
+        }
+
+        .boton-cotizar i {
+            transform: rotate(90deg);
+            margin-bottom: .4rem;
+        }
+
+        /* ---- Adaptación para celulares ---- */
+
+        @media (max-width: 991.98px) {
+
+            .header-contenido {
+                flex-wrap: wrap;
+                gap: 8px;
+            }
+
+            .buscador-header {
+                order: 3;
+                flex: 0 0 100%;
+                max-width: 100%;
+            }
+
+            .redes-flotantes {
+                top: auto;
+                bottom: 12px;
+                left: 12px;
+                transform: none;
+                flex-direction: row;
+                gap: 6px;
+            }
+
+            .redes-flotantes a,
+            .redes-flotantes a:hover {
+                width: 40px;
+                height: 40px;
+                border-radius: 50% !important;
+                box-shadow: 0 2px 6px rgba(0,0,0,.25);
+            }
+
+            .boton-cotizar {
+                top: auto;
+                bottom: 12px;
+                right: 12px;
+                transform: none;
+                writing-mode: horizontal-tb;
+                border-radius: 999px;
+                padding: .55rem 1rem;
+            }
+
+            .boton-cotizar i {
+                transform: none;
+                margin: 0 .3rem 0 0;
+            }
+
+            main {
+                padding-bottom: 70px;
+            }
+        }
+
+    </style>
+</head>
+
+<body>
+
+<!-- ====================================== -->
+<!-- ENCABEZADO -->
+<!-- ====================================== -->
+
+<header style="background-color: #808080;" class="py-2">
+
+    <div class="container">
+
+        <div class="header-contenido">
+
+            <!-- Botón menú móvil -->
+
+            <button class="btn btn-link text-white p-1 d-lg-none"
+                    type="button"
+                    data-bs-toggle="offcanvas"
+                    data-bs-target="#menu-movil"
+                    aria-label="Abrir menú">
+
+                <i class="bi bi-list fs-2"></i>
+
+            </button>
+
+            <!-- Logo -->
+
+            <a class="navbar-brand m-0"
+               href="{% url 'lista_productos' %}">
+
+                <img src="/media/logo/logo.png"
+                     alt="Logo de Secret Store in the Hood"
+                     class="logo">
+
+            </a>
+
+            <!-- Buscador -->
+
+            <form method="get"
+                  action="{% url 'lista_productos' %}"
+                  class="buscador-header d-flex m-0">
+
+                <input type="search"
+                       name="q"
+                       value="{{ busqueda|default:'' }}"
+                       class="form-control"
+                       placeholder="Buscar productos...">
+
+                <button type="submit"
+                        class="btn btn-warning ms-2"
+                        aria-label="Buscar">
+
+                    <i class="bi bi-search"></i>
+
+                </button>
+
+            </form>
+
+            <!-- Iconos de cuenta y carrito (celular) -->
+
+            <div class="d-flex align-items-center gap-1 d-lg-none">
+
+                {% if user.is_authenticated %}
+
+                    <a class="text-white p-2"
+                       href="{% url 'mis_pedidos' %}"
+                       aria-label="Mis pedidos">
+
+                        <i class="bi bi-person fs-4"></i>
+
+                    </a>
+
+                {% else %}
+
+                    <a class="text-white p-2"
+                       href="{% url 'login' %}"
+                       aria-label="Entrar">
+
+                        <i class="bi bi-person fs-4"></i>
+
+                    </a>
+
+                {% endif %}
+
+                <a class="text-white p-2 position-relative"
+                   href="{% url 'ver_carrito' %}"
+                   aria-label="Carrito">
+
+                    <i class="bi bi-cart3 fs-4"></i>
+
+                    {% with n=request.session.carrito|length %}
+
+                        {% if n %}
+
+                            <span class="badge bg-danger rounded-pill position-absolute top-0 start-100 translate-middle">
+                                {{ n }}
+                            </span>
+
+                        {% endif %}
+
+                    {% endwith %}
+
+                </a>
+
+            </div>
+
+            <!-- Botones de computadora -->
+
+            <div class="botones-header d-none d-lg-flex">
+
+                <!-- Carrito -->
+
+                <a class="btn btn-warning"
+                   href="{% url 'ver_carrito' %}">
+
+                    <i class="bi bi-cart3 me-1"></i>
+                    Carrito
+
+                </a>
+
+                {% if user.is_authenticated %}
+
+                    {% if user.is_staff %}
+
+                        <a class="btn btn-info"
+                           href="{% url 'panel_inicio' %}">
+
+                            <i class="bi bi-gear me-1"></i>
+                            Administrar
+
+                        </a>
+
+                    {% endif %}
+
+                    <a class="btn btn-outline-light"
+                       href="{% url 'mis_pedidos' %}">
+
+                        Mis pedidos
+
+                    </a>
+
+                    <a class="btn btn-outline-light"
+                       href="{% url 'mis_direcciones' %}">
+
+                        Direcciones
+
+                    </a>
+
+                    <span class="saludo-header">
+                        Hola, {{ user.username }}
+                    </span>
+
+                    <form method="post"
+                          action="{% url 'logout' %}"
+                          class="m-0">
+
+                        {% csrf_token %}
+
+                        <button type="submit"
+                                class="btn btn-outline-light">
+
+                            Salir
+
+                        </button>
+
+                    </form>
+
+                {% else %}
+
+                    <a class="btn btn-outline-light"
+                       href="{% url 'rastrear_pedido' %}">
+
+                        Rastrear pedido
+
+                    </a>
+
+                    <a class="btn btn-outline-light"
+                       href="{% url 'login' %}">
+
+                        Entrar
+
+                    </a>
+
+                    <a class="btn btn-light"
+                       href="{% url 'registro' %}">
+
+                        Registrarse
+
+                    </a>
+
+                {% endif %}
+
+            </div>
+
+        </div>
+
+    </div>
+
+</header>
+
+
+<!-- ====================================== -->
+<!-- FRANJA DE NAVEGACIÓN (COMPUTADORA) -->
+<!-- ====================================== -->
+
+<nav class="franja-nav d-none d-lg-block" style="background-color: #5f5f5f;">
+
+    <div class="container d-flex gap-4 py-2 small">
+
+        <a class="text-white text-decoration-none"
+           href="{% url 'lista_productos' %}">
+            Catálogo
+        </a>
+
+        <a class="text-white text-decoration-none"
+           href="{% url 'noticias' %}">
+            Noticias y eventos
+        </a>
+
+        <a class="text-white text-decoration-none"
+           href="{% url 'nosotros' %}">
+            Nosotros
+        </a>
+        
+
+    </div>
+
+</nav>
+
+
+<!-- ====================================== -->
+<!-- MENÚ LATERAL MÓVIL -->
+<!-- ====================================== -->
+
+<div class="offcanvas offcanvas-start"
+     tabindex="-1"
+     id="menu-movil"
+     aria-labelledby="menu-movil-titulo">
+
+    <div class="offcanvas-header">
+
+        <h5 class="offcanvas-title" id="menu-movil-titulo">
+            Categorías
+        </h5>
+
+        <button type="button"
+                class="btn-close"
+                data-bs-dismiss="offcanvas"
+                aria-label="Cerrar">
+        </button>
+
+    </div>
+
+    <div class="offcanvas-body p-0">
+
+        {% block menu_movil %}
+
+            <a class="d-block px-3 py-3 text-decoration-none text-dark"
+               href="{% url 'lista_productos' %}">
+
+                Ver catálogo
+
+            </a>
+
+        {% endblock %}
+
+        <div class="list-group list-group-flush border-top mt-3">
+
+            <a class="list-group-item list-group-item-action"
+               href="{% url 'noticias' %}">
+
+                Noticias y eventos
+
+            </a>
+
+            <a class="list-group-item list-group-item-action"
+               href="{% url 'nosotros' %}">
+
+                Nosotros
+
+            </a>
+
+            <a class="list-group-item list-group-item-action"
+               href="{% url 'cotizacion' %}">
+
+                Cotizaciones y pedidos especiales
+
+            </a>
+
+            {% if user.is_authenticated %}
+
+                <div class="list-group-item text-muted small">
+                    Hola, {{ user.username }}
+                </div>
+
+                {% if user.is_staff %}
+
+                    <a class="list-group-item list-group-item-action"
+                       href="{% url 'panel_inicio' %}">
+
+                        Administrar
+
+                    </a>
+
+                {% endif %}
+
+                <a class="list-group-item list-group-item-action"
+                   href="{% url 'mis_pedidos' %}">
+
+                    Mis pedidos
+
+                </a>
+
+                <form method="post"
+                      action="{% url 'logout' %}"
+                      class="m-0">
+
+                    {% csrf_token %}
+
+                    <button type="submit"
+                            class="list-group-item list-group-item-action">
+
+                        Salir
+
+                    </button>
+
+                </form>
+
+            {% else %}
+
+                <a class="list-group-item list-group-item-action"
+                   href="{% url 'rastrear_pedido' %}">
+
+                    Rastrear pedido
+
+                </a>
+
+                <a class="list-group-item list-group-item-action"
+                   href="{% url 'login' %}">
+
+                    Entrar
+
+                </a>
+
+                <a class="list-group-item list-group-item-action"
+                   href="{% url 'registro' %}">
+
+                    Registrarse
+
+                </a>
+
+            {% endif %}
+
+        </div>
+
+    </div>
+
+</div>
+
+
+<!-- ====================================== -->
+<!-- CONTENIDO PRINCIPAL -->
+<!-- ====================================== -->
+
+<main class="container my-3 my-lg-4">
+
+    {% if messages %}
+
+        {% for message in messages %}
+
+            <div class="alert alert-warning">
+                {{ message }}
+            </div>
+
+        {% endfor %}
+
+    {% endif %}
+
+    {% block contenido %}{% endblock %}
+
+</main>
+
+
+<!-- ====================================== -->
+<!-- REDES SOCIALES FLOTANTES -->
+<!-- CONFIGURADAS DESDE RAILWAY -->
+<!-- ====================================== -->
+
+<nav class="redes-flotantes" aria-label="Redes sociales">
+
+    <span class="redes-titulo">¡Síguenos en nuestras redes sociales!</span>
+
+    {% if TIKTOK_URL %}
+    <a href="{{ TIKTOK_URL }}" class="red-tiktok" target="_blank" rel="noopener" aria-label="TikTok">
+        <i class="bi bi-tiktok"></i>
+    </a>
+    {% endif %}
+
+    {% if INSTAGRAM_URL %}
+    <a href="{{ INSTAGRAM_URL }}" class="red-instagram" target="_blank" rel="noopener" aria-label="Instagram">
+        <i class="bi bi-instagram"></i>
+    </a>
+    {% endif %}
+
+    {% if FACEBOOK_URL %}
+    <a href="{{ FACEBOOK_URL }}" class="red-facebook" target="_blank" rel="noopener" aria-label="Facebook">
+        <i class="bi bi-facebook"></i>
+    </a>
+    {% endif %}
+
+</nav>
+
+
+<!-- ====================================== -->
+<!-- BOTÓN DE COTIZACIONES -->
+<!-- ====================================== -->
+
+{% if request.resolver_match.url_name != "cotizacion" %}
+
+    <a href="{% url 'cotizacion' %}"
+       class="boton-cotizar">
+
+        <i class="bi bi-chat-square-text"></i>
+        Cotizaciones
+
+    </a>
+
+{% endif %}
+
+
+<!-- Bootstrap JS -->
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+
+</body>
+</html>

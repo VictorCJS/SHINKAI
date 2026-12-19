@@ -1,0 +1,360 @@
+{% extends "tienda/panel_base.html" %}
+
+{% block titulo %}Etiquetas{% endblock %}
+
+{% block panel %}
+<style>
+    .etiqueta {
+        box-sizing: border-box;
+        width: var(--w);
+        height: var(--h);
+        padding: 1.2mm;
+        overflow: hidden;
+        background: #fff;
+        color: #000;
+        font-family: Arial, Helvetica, sans-serif;
+        text-align: center;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        outline: 1px dashed #bbb;
+    }
+    .et-nombre {
+        font-size: var(--fn);
+        line-height: 1.1;
+        font-weight: 600;
+        display: -webkit-box;
+        -webkit-line-clamp: 2;
+        -webkit-box-orient: vertical;
+        overflow: hidden;
+    }
+    .et-precio {
+        font-size: var(--fp);
+        font-weight: 800;
+        line-height: 1.1;
+    }
+    .et-codigo svg {
+        width: 100%;
+        height: var(--hb);
+        display: block;
+    }
+
+    #hoja.modo-hoja .etiqueta {
+        display: inline-flex;
+        margin: 0 2mm 2mm 0;
+        vertical-align: top;
+    }
+
+    @media screen {
+        #hoja.modo-rollo .etiqueta { margin-bottom: 4mm; }
+    }
+
+    @media print {
+        body * { visibility: hidden !important; }
+        #hoja, #hoja * { visibility: visible !important; }
+        #hoja { position: absolute; left: 0; top: 0; }
+        .etiqueta { outline: none !important; }
+        #hoja.modo-rollo .etiqueta { break-after: page; page-break-after: always; }
+        #hoja.modo-rollo .etiqueta:last-child { break-after: auto; page-break-after: auto; }
+        #hoja.modo-hoja .etiqueta { outline: 1px dashed #ccc !important; break-inside: avoid; }
+    }
+</style>
+
+<style id="estilo-impresion"></style>
+
+<h4 class="mb-3">Etiquetas de código de barras</h4>
+
+<div class="row g-4">
+    <div class="col-lg-6">
+        <input type="search" id="buscador" class="form-control mb-2"
+               placeholder="Buscar producto o código..." autocomplete="off">
+        <div id="lista" class="list-group" style="max-height: 460px; overflow-y: auto;"></div>
+        <div id="aviso-lista" class="form-text"></div>
+    </div>
+
+    <div class="col-lg-6">
+        <div class="card mb-3">
+            <div class="card-body">
+                <h6>Papel</h6>
+                <div class="mb-2">
+                    <div class="form-check form-check-inline">
+                        <input class="form-check-input" type="radio" name="modo" id="modo-rollo" value="rollo" checked>
+                        <label class="form-check-label" for="modo-rollo">Rollo de etiquetas (térmica)</label>
+                    </div>
+                    <div class="form-check form-check-inline">
+                        <input class="form-check-input" type="radio" name="modo" id="modo-hoja" value="hoja">
+                        <label class="form-check-label" for="modo-hoja">Hoja carta</label>
+                    </div>
+                </div>
+                <div class="row g-2 align-items-end">
+                    <div class="col-5">
+                        <label class="form-label small mb-1" for="tamano">Tamaño de la etiqueta</label>
+                        <select id="tamano" class="form-select form-select-sm">
+                            <option value="50x30">50 × 30 mm</option>
+                            <option value="40x25">40 × 25 mm</option>
+                            <option value="60x40">60 × 40 mm</option>
+                            <option value="30x20">30 × 20 mm</option>
+                            <option value="100x50">100 × 50 mm</option>
+                            <option value="otro">Otro…</option>
+                        </select>
+                    </div>
+                    <div class="col-3">
+                        <label class="form-label small mb-1" for="ancho">Ancho (mm)</label>
+                        <input type="number" id="ancho" class="form-control form-control-sm" min="15" max="200" value="50">
+                    </div>
+                    <div class="col-3">
+                        <label class="form-label small mb-1" for="alto">Alto (mm)</label>
+                        <input type="number" id="alto" class="form-control form-control-sm" min="10" max="200" value="30">
+                    </div>
+                </div>
+                <div class="form-text">
+                    Al imprimir, elige tu impresora de etiquetas, el mismo tamaño de papel,
+                    márgenes en «Ninguno» y escala al 100 %.
+                </div>
+            </div>
+        </div>
+
+        <div class="d-flex align-items-center gap-3 mb-3">
+            <button type="button" id="btn-imprimir" class="btn btn-dark" disabled>
+                <i class="bi bi-printer"></i> Imprimir <span id="total-etiquetas">0</span> etiqueta(s)
+            </button>
+            <button type="button" id="btn-limpiar" class="btn btn-outline-secondary btn-sm">Quitar todo</button>
+        </div>
+
+        <h6>Vista previa</h6>
+        <div class="border rounded p-2 bg-light" style="max-height: 420px; overflow: auto;">
+            <div id="hoja" class="modo-rollo"></div>
+            <div id="vacio" class="text-muted small">Elige productos y cuántas etiquetas quieres de cada uno.</div>
+        </div>
+    </div>
+</div>
+
+{{ catalogo|json_script:"datos-catalogo" }}
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jsbarcode/3.11.6/JsBarcode.all.min.js"></script>
+<script>
+(function () {
+    var catalogo = JSON.parse(document.getElementById("datos-catalogo").textContent);
+    var porId = {};
+    catalogo.forEach(function (p) { porId[p.id] = p; });
+
+    var copias = {};   // id -> cantidad de etiquetas
+
+    var buscador = document.getElementById("buscador");
+    var lista = document.getElementById("lista");
+    var avisoLista = document.getElementById("aviso-lista");
+    var hoja = document.getElementById("hoja");
+    var vacio = document.getElementById("vacio");
+    var estilo = document.getElementById("estilo-impresion");
+    var tamano = document.getElementById("tamano");
+    var ancho = document.getElementById("ancho");
+    var alto = document.getElementById("alto");
+    var btnImprimir = document.getElementById("btn-imprimir");
+    var btnLimpiar = document.getElementById("btn-limpiar");
+    var totalEl = document.getElementById("total-etiquetas");
+    var modos = document.querySelectorAll("input[name=modo]");
+
+    var MAX_POR_PRODUCTO = 200;
+
+    function normalizar(t) {
+        return (t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+    }
+    function dinero(txt) {
+        var n = parseFloat(txt);
+        return "$" + (n % 1 ? n.toFixed(2) : n.toFixed(0));
+    }
+    function modoActual() {
+        var m = document.querySelector("input[name=modo]:checked");
+        return m ? m.value : "rollo";
+    }
+
+    // ---- Ajustes recordados en este navegador (si se puede) ----
+    try {
+        var guardado = JSON.parse(localStorage.getItem("ajustes-etiquetas") || "{}");
+        if (guardado.tamano) { tamano.value = guardado.tamano; }
+        if (guardado.ancho) { ancho.value = guardado.ancho; }
+        if (guardado.alto) { alto.value = guardado.alto; }
+        if (guardado.modo) {
+            modos.forEach(function (m) { m.checked = (m.value === guardado.modo); });
+        }
+    } catch (e) { /* sin almacenamiento, no pasa nada */ }
+
+    function guardarAjustes() {
+        try {
+            localStorage.setItem("ajustes-etiquetas", JSON.stringify({
+                tamano: tamano.value, ancho: ancho.value, alto: alto.value, modo: modoActual()
+            }));
+        } catch (e) { /* ignorar */ }
+    }
+
+    function medidas() {
+        var w, h;
+        if (tamano.value === "otro") {
+            w = parseFloat(ancho.value); h = parseFloat(alto.value);
+        } else {
+            var partes = tamano.value.split("x");
+            w = parseFloat(partes[0]); h = parseFloat(partes[1]);
+            ancho.value = w; alto.value = h;
+        }
+        if (isNaN(w) || w < 15) { w = 50; }
+        if (isNaN(h) || h < 10) { h = 30; }
+        return [w, h];
+    }
+
+    // ---- Etiquetas ----
+    function dibujarHoja() {
+        var m = medidas();
+        var w = m[0], h = m[1];
+        var modo = modoActual();
+
+        hoja.className = "modo-" + modo;
+        hoja.style.setProperty("--w", w + "mm");
+        hoja.style.setProperty("--h", h + "mm");
+        hoja.style.setProperty("--fn", Math.max(5.5, Math.min(9, h * 0.2)) + "pt");
+        hoja.style.setProperty("--fp", Math.max(7, Math.min(16, h * 0.32)) + "pt");
+        hoja.style.setProperty("--hb", (h * 0.4) + "mm");
+
+        estilo.textContent = (modo === "rollo")
+            ? "@page { size: " + w + "mm " + h + "mm; margin: 0; }"
+            : "@page { size: letter; margin: 8mm; }";
+
+        hoja.innerHTML = "";
+        var total = 0;
+        Object.keys(copias).forEach(function (id) {
+            var p = porId[id];
+            var n = copias[id];
+            if (!p || !p.codigo || n < 1) { return; }
+            for (var i = 0; i < n; i++) {
+                var et = document.createElement("div");
+                et.className = "etiqueta";
+
+                var nombre = document.createElement("div");
+                nombre.className = "et-nombre";
+                nombre.textContent = p.nombre;
+
+                var precio = document.createElement("div");
+                precio.className = "et-precio";
+                precio.textContent = dinero(p.precio);
+
+                var cod = document.createElement("div");
+                cod.className = "et-codigo";
+                var svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+                cod.appendChild(svg);
+                try {
+                    JsBarcode(svg, p.codigo, {
+                        format: "CODE128", width: 2, height: 40,
+                        displayValue: true, fontSize: 14, margin: 0, textMargin: 1
+                    });
+                } catch (e) {
+                    cod.textContent = p.codigo;
+                }
+
+                et.appendChild(nombre);
+                et.appendChild(precio);
+                et.appendChild(cod);
+                hoja.appendChild(et);
+                total++;
+            }
+        });
+
+        totalEl.textContent = total;
+        btnImprimir.disabled = total === 0;
+        vacio.style.display = total === 0 ? "" : "none";
+    }
+
+    // ---- Lista de productos ----
+    function dibujarLista() {
+        var q = normalizar(buscador.value.trim());
+        lista.innerHTML = "";
+        var mostrados = 0, coincidencias = 0;
+
+        catalogo.forEach(function (p) {
+            if (q && normalizar(p.nombre + " " + p.codigo).indexOf(q) === -1) { return; }
+            coincidencias++;
+            if (mostrados >= 60) { return; }
+            mostrados++;
+
+            var fila = document.createElement("div");
+            fila.className = "list-group-item d-flex justify-content-between align-items-center gap-2";
+
+            var izq = document.createElement("div");
+            izq.style.minWidth = "0";
+            var nombre = document.createElement("div");
+            nombre.className = "text-truncate";
+            nombre.textContent = p.nombre;
+            var det = document.createElement("div");
+            det.className = "small text-muted";
+            det.textContent = (p.codigo || "sin código") + " · " + dinero(p.precio) + " · stock " + p.stock;
+            izq.appendChild(nombre);
+            izq.appendChild(det);
+
+            var der = document.createElement("div");
+            der.className = "d-flex align-items-center gap-1";
+
+            var input = document.createElement("input");
+            input.type = "number";
+            input.min = "0";
+            input.max = String(MAX_POR_PRODUCTO);
+            input.className = "form-control form-control-sm";
+            input.style.width = "70px";
+            input.value = copias[p.id] || 0;
+            input.disabled = !p.codigo;
+            input.addEventListener("input", function () {
+                var n = parseInt(input.value, 10);
+                if (isNaN(n) || n < 0) { n = 0; }
+                n = Math.min(n, MAX_POR_PRODUCTO);
+                if (n === 0) { delete copias[p.id]; } else { copias[p.id] = n; }
+                dibujarHoja();
+            });
+
+            var igual = document.createElement("button");
+            igual.type = "button";
+            igual.className = "btn btn-sm btn-outline-secondary";
+            igual.textContent = "= stock";
+            igual.title = "Una etiqueta por cada pieza en stock";
+            igual.disabled = !p.codigo || p.stock < 1;
+            igual.addEventListener("click", function () {
+                copias[p.id] = Math.min(p.stock, MAX_POR_PRODUCTO);
+                input.value = copias[p.id];
+                dibujarHoja();
+            });
+
+            der.appendChild(input);
+            der.appendChild(igual);
+            fila.appendChild(izq);
+            fila.appendChild(der);
+            lista.appendChild(fila);
+        });
+
+        avisoLista.textContent = coincidencias > mostrados
+            ? "Mostrando " + mostrados + " de " + coincidencias + ". Escribe para filtrar."
+            : (coincidencias === 0 ? "No hay productos con ese nombre o código." : "");
+    }
+
+    // ---- Eventos ----
+    buscador.addEventListener("input", dibujarLista);
+    tamano.addEventListener("change", function () { guardarAjustes(); dibujarHoja(); });
+    ancho.addEventListener("input", function () { tamano.value = "otro"; guardarAjustes(); dibujarHoja(); });
+    alto.addEventListener("input", function () { tamano.value = "otro"; guardarAjustes(); dibujarHoja(); });
+    modos.forEach(function (m) { m.addEventListener("change", function () { guardarAjustes(); dibujarHoja(); }); });
+    btnImprimir.addEventListener("click", function () { window.print(); });
+    btnLimpiar.addEventListener("click", function () {
+        copias = {};
+        dibujarLista();
+        dibujarHoja();
+    });
+
+    // Desde la lista de productos: ?producto=12&copias=3
+    var params = new URLSearchParams(window.location.search);
+    var pre = params.get("producto");
+    if (pre && porId[pre] && porId[pre].codigo) {
+        var n = parseInt(params.get("copias") || "1", 10);
+        if (isNaN(n) || n < 1) { n = 1; }
+        copias[pre] = Math.min(n, MAX_POR_PRODUCTO);
+    }
+
+    dibujarLista();
+    dibujarHoja();
+})();
+</script>
+{% endblock %}

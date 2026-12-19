@@ -1,0 +1,38 @@
+{% extends "tienda/panel_base.html" %}
+
+{% block titulo %}Cotizaciones{% endblock %}
+
+{% block panel %}
+<div class="d-flex gap-2 mb-3">
+    <a href="?ver=nuevas" class="btn btn-sm {% if ver != 'todas' %}btn-dark{% else %}btn-outline-dark{% endif %}">
+        Nuevas <span class="badge bg-danger">{{ n_nuevas }}</span>
+    </a>
+    <a href="?ver=todas" class="btn btn-sm {% if ver == 'todas' %}btn-dark{% else %}btn-outline-dark{% endif %}">Todas</a>
+</div>
+
+{% for c in cotizaciones %}
+<div class="card mb-3 {% if c.atendida %}opacity-50{% endif %}">
+    <div class="card-body">
+        <div class="d-flex justify-content-between flex-wrap gap-2">
+            <h5 class="card-title mb-1">{{ c.producto }}</h5>
+            <small class="text-muted">{{ c.creado|date:"j M Y, H:i" }}</small>
+        </div>
+        <p class="mb-2" style="white-space: pre-line;">{{ c.descripcion }}</p>
+        <p class="small mb-2">
+            <strong>{{ c.nombre }}</strong>
+            {% if c.email %} · <a href="mailto:{{ c.email }}?subject=Cotización: {{ c.producto|urlencode }}">{{ c.email }}</a>{% endif %}
+            {% if c.telefono %} · <a href="tel:{{ c.telefono }}">{{ c.telefono }}</a>{% endif %}
+        </p>
+        <form method="post" action="{% url 'panel_cotizacion_atendida' c.pk %}" class="d-inline">
+            {% csrf_token %}
+            <input type="hidden" name="ver" value="{{ ver }}">
+            <button type="submit" class="btn btn-sm {% if c.atendida %}btn-outline-secondary{% else %}btn-success{% endif %}">
+                {% if c.atendida %}Marcar como pendiente{% else %}Marcar como atendida{% endif %}
+            </button>
+        </form>
+    </div>
+</div>
+{% empty %}
+<p class="text-muted">No hay cotizaciones {% if ver != 'todas' %}nuevas{% endif %}.</p>
+{% endfor %}
+{% endblock %}

@@ -1,0 +1,65 @@
+{% extends "tienda/panel_base.html" %}
+{% block contenido %}
+<h1 class="h4 mb-3">Página «Nosotros»</h1>
+
+<div class="card mb-4">
+    <div class="card-body">
+        <h2 class="h6">Texto</h2>
+        <form method="post">
+            {% csrf_token %}
+            <input type="hidden" name="accion" value="texto">
+            {{ form.non_field_errors }}
+            <div class="mb-3">
+                <label class="form-label" for="{{ form.titulo.id_for_label }}">Título</label>
+                {{ form.titulo }}
+            </div>
+            <div class="mb-3">
+                <label class="form-label" for="{{ form.texto.id_for_label }}">Texto</label>
+                {{ form.texto }}
+            </div>
+            <button class="btn btn-dark">Guardar texto</button>
+            <a href="{% url 'nosotros' %}" target="_blank" class="btn btn-outline-secondary">Ver página</a>
+        </form>
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-body">
+        <h2 class="h6">Fotos del carrusel</h2>
+        <form method="post" enctype="multipart/form-data" class="row g-2 mb-4">
+            {% csrf_token %}
+            <input type="hidden" name="accion" value="fotos">
+            <div class="col-md-5">
+                <input type="file" name="imagenes" accept="image/*" multiple required class="form-control">
+            </div>
+            <div class="col-md-5">
+                <input type="text" name="pie" maxlength="150" placeholder="Pie de foto (opcional)" class="form-control">
+            </div>
+            <div class="col-md-2">
+                <button class="btn btn-dark w-100">Subir</button>
+            </div>
+            <div class="form-text">Puedes elegir varias fotos a la vez. El pie se aplicará a todas las que subas en ese momento.</div>
+        </form>
+
+        <div class="row g-3">
+            {% for f in fotos %}
+            <div class="col-6 col-md-3">
+                <div class="card h-100">
+                    <img src="{{ f.imagen.url }}" class="card-img-top" alt="" style="height:140px; object-fit:cover;">
+                    <div class="card-body p-2">
+                        <div class="small text-muted mb-2">{{ f.pie|default:"Sin pie" }}</div>
+                        <form method="post" action="{% url 'panel_nosotros_foto_eliminar' f.pk %}"
+                              onsubmit="return confirm('¿Eliminar esta foto?');">
+                            {% csrf_token %}
+                            <button class="btn btn-sm btn-outline-danger w-100">Eliminar</button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+            {% empty %}
+            <p class="text-muted mb-0">Aún no hay fotos.</p>
+            {% endfor %}
+        </div>
+    </div>
+</div>
+{% endblock %}

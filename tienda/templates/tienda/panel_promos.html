@@ -1,0 +1,46 @@
+{% extends "tienda/panel_base.html" %}
+{% block titulo %}Códigos promocionales{% endblock %}
+{% block panel %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h4 class="mb-0"><i class="bi bi-ticket-perforated"></i> Códigos promocionales</h4>
+    <a href="{% url 'panel_promo_nuevo' %}" class="btn btn-dark">+ Nuevo código</a>
+</div>
+
+<table class="table align-middle">
+    <thead>
+        <tr><th>Código</th><th>Descuento</th><th>Mínimo</th><th>Usos</th><th>Vigencia</th><th>Estado</th><th></th></tr>
+    </thead>
+    <tbody>
+        {% for p in promos %}
+        <tr>
+            <td><strong>{{ p.codigo }}</strong></td>
+            <td>{{ p.etiqueta_valor }}</td>
+            <td>{% if p.minimo_compra %}${{ p.minimo_compra }}{% else %}—{% endif %}</td>
+            <td>{{ p.usos }}{% if p.usos_maximos %} / {{ p.usos_maximos }}{% endif %}</td>
+            <td class="small">
+                {% if p.inicia %}Desde {{ p.inicia|date:"d/m/Y H:i" }}<br>{% endif %}
+                {% if p.vence %}Hasta {{ p.vence|date:"d/m/Y H:i" }}{% elif not p.inicia %}Sin límite{% endif %}
+            </td>
+            <td>
+                {% if p.activo %}<span class="badge bg-success">Activo</span>
+                {% else %}<span class="badge bg-secondary">Desactivado</span>{% endif %}
+            </td>
+            <td class="text-end text-nowrap">
+                <a href="{% url 'panel_promo_editar' p.pk %}" class="btn btn-sm btn-outline-dark">Editar</a>
+                <form method="post" action="{% url 'panel_promo_activar' p.pk %}" class="d-inline">
+                    {% csrf_token %}
+                    <button class="btn btn-sm btn-outline-secondary">{% if p.activo %}Desactivar{% else %}Activar{% endif %}</button>
+                </form>
+                <form method="post" action="{% url 'panel_promo_borrar' p.pk %}" class="d-inline"
+                      onsubmit="return confirm('¿Eliminar el código {{ p.codigo|escapejs }}?');">
+                    {% csrf_token %}
+                    <button class="btn btn-sm btn-outline-danger">Eliminar</button>
+                </form>
+            </td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="7" class="text-muted">Aún no has creado códigos.</td></tr>
+        {% endfor %}
+    </tbody>
+</table>
+{% endblock %}

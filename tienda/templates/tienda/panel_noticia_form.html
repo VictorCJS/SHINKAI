@@ -1,0 +1,25 @@
+{% extends "tienda/panel_base.html" %}
+{% block contenido %}
+<h1 class="h4 mb-3">{% if noticia %}Editar noticia{% else %}Nueva noticia{% endif %}</h1>
+
+<form method="post" enctype="multipart/form-data" class="row g-3">
+    {% csrf_token %}
+    {{ form.non_field_errors }}
+    {% for campo in form %}
+    <div class="{% if campo.name == 'publicada' %}col-12 form-check ms-2{% else %}col-12{% endif %}">
+        {% if campo.name == 'publicada' %}
+            {{ campo }} <label class="form-check-label" for="{{ campo.id_for_label }}">{{ campo.label }}</label>
+        {% else %}
+            <label class="form-label" for="{{ campo.id_for_label }}">{{ campo.label }}</label>
+            {{ campo }}
+        {% endif %}
+        {% if campo.help_text %}<div class="form-text">{{ campo.help_text }}</div>{% endif %}
+        {% for e in campo.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}
+    </div>
+    {% endfor %}
+    <div class="col-12">
+        <button class="btn btn-dark">Guardar</button>
+        <a href="{% url 'panel_noticias' %}" class="btn btn-outline-secondary">Cancelar</a>
+    </div>
+</form>
+{% endblock %}

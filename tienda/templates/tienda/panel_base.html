@@ -1,0 +1,23 @@
+{% extends "tienda/base.html" %}
+
+{% block contenido %}
+<h1 class="mb-3">Administrar</h1>
+<ul class="nav nav-tabs flex-wrap mb-4">
+    <li class="nav-item"><a class="nav-link {% if seccion == 'inicio' %}active{% endif %}" href="{% url 'panel_inicio' %}">Resumen</a></li>
+    <li class="nav-item"><a class="nav-link {% if seccion == 'pedidos' %}active{% endif %}" href="{% url 'panel_pedidos' %}">Pedidos</a></li>
+    <li class="nav-item"><a class="nav-link {% if seccion == 'productos' %}active{% endif %}" href="{% url 'panel_productos' %}">Productos</a></li>
+    <li class="nav-item"><a class="nav-link {% if seccion == 'stock' %}active{% endif %}" href="{% url 'panel_entrada_stock' %}">Entrada de stock</a></li>
+    <li class="nav-item"><a class="nav-link {% if seccion == 'clasificacion' %}active{% endif %}" href="{% url 'panel_clasificacion' %}">Franquicias y tipos</a></li>
+    <li class="nav-item"><a class="nav-link {% if seccion == 'banners' %}active{% endif %}" href="{% url 'panel_banners' %}">Banners</a></li>
+    <li class="nav-item"><a class="nav-link {% if seccion == 'venta_fisica' %}active{% endif %}" href="{% url 'panel_venta_fisica' %}">Vender en tienda</a></li>
+    <li class="nav-item"><a class="nav-link {% if seccion == 'ventas' %}active{% endif %}" href="{% url 'panel_ventas' %}">Corte y ventas</a></li>
+    <li class="nav-item"><a class="nav-link {% if seccion == 'etiquetas' %}active{% endif %}" href="{% url 'panel_etiquetas' %}">Etiquetas</a></li>
+    <li class="nav-item"><a class="nav-link {% if seccion == 'promos' %}active{% endif %}" href="{% url 'panel_promos' %}">Códigos promo</a></li>
+    <li class="nav-item"><a class="nav-link {% if seccion == 'clientes' %}active{% endif %}" href="{% url 'panel_clientes' %}">Clientes</a></li>
+    <li class="nav-item"><a class="nav-link {% if seccion == 'cotizaciones' %}active{% endif %}" href="{% url 'panel_cotizaciones' %}">Cotizaciones</a></li>
+    <li class="nav-item"><a class="nav-link {% if seccion == 'noticias' %}active{% endif %}" href="{% url 'panel_noticias' %}">Noticias</a></li>
+
+    <li class="nav-item"><a class="nav-link {% if seccion == 'nosotros' %}active{% endif %}" href="{% url 'panel_nosotros' %}">Nosotros</a></li>
+</ul>
+{% block panel %}{% endblock %}
+{% endblock %}

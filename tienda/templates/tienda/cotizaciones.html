@@ -1,0 +1,32 @@
+{% extends "tienda/base.html" %}
+
+{% block titulo %}Cotizaciones · Secret Store in the Hood{% endblock %}
+
+{% block contenido %}
+<div class="col-md-8 col-lg-6 mx-auto">
+    <h2 class="mb-2">¿Buscas algo que no está en la tienda?</h2>
+    <p class="text-muted">Cuéntanos qué figura o producto quieres y te enviamos una cotización.</p>
+
+    <form method="post" novalidate>
+        {% csrf_token %}
+        {% for error in form.non_field_errors %}<div class="alert alert-danger">{{ error }}</div>{% endfor %}
+
+        {% for campo in form %}
+            {% if campo.name == "sitio_web" %}
+                <div style="position:absolute; left:-9999px;" aria-hidden="true">
+                    {{ campo }}
+                </div>
+            {% else %}
+                <div class="mb-3">
+                    <label class="form-label" for="{{ campo.id_for_label }}">{{ campo.label }}</label>
+                    {{ campo }}
+                    {% if campo.help_text %}<div class="form-text">{{ campo.help_text }}</div>{% endif %}
+                    {% for error in campo.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+                </div>
+            {% endif %}
+        {% endfor %}
+
+        <button type="submit" class="btn btn-dark w-100">Enviar solicitud</button>
+    </form>
+</div>
+{% endblock %}

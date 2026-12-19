@@ -1,0 +1,82 @@
+{% if productos %}
+<style>
+    .fila-scroll {
+        display: flex; gap: 1rem; overflow-x: auto; scroll-behavior: smooth;
+        scrollbar-width: none; padding-bottom: .25rem;
+    }
+    .fila-scroll::-webkit-scrollbar { display: none; }
+    .bp-tarjeta { width: 170px; flex: 0 0 auto; }
+    .bp-img { display: block; width: 100%; aspect-ratio: 1 / 1; object-fit: cover; background: #f8f9fa; }
+    @media (max-width: 575.98px) { .bp-tarjeta { width: 140px; } }
+
+    .flecha {
+        position: absolute; top: calc(50% - 40px); z-index: 2;
+        width: 38px; height: 38px; padding: 0; border-radius: 50%;
+        border: 1px solid #dee2e6; background: #fff;
+        box-shadow: 0 2px 6px rgba(0,0,0,.18);
+        display: none; align-items: center; justify-content: center;
+    }
+    .flecha-izq { left: -12px; }
+    .flecha-der { right: -12px; }
+    @media (hover: hover) and (min-width: 768px) {
+        .flecha.visible { display: flex; }
+    }
+</style>
+
+<section class="mb-4 pb-3 border-bottom">
+    <div class="d-flex justify-content-between align-items-end mb-2">
+        <h4 class="mb-0">{{ titulo }}</h4>
+        {% if fecha_nota %}<span class="text-muted small">Actualizado el {{ fecha_nota }}</span>{% endif %}
+    </div>
+
+    <div class="position-relative">
+        <button type="button" class="flecha flecha-izq" aria-label="Anterior"><i class="bi bi-chevron-left"></i></button>
+
+        <div class="fila-scroll">
+            {% for producto in productos %}
+            <a href="{% url 'detalle_producto' producto.pk %}" class="bp-tarjeta text-decoration-none text-dark">
+                <div class="position-relative">
+                    {% if producto.imagen %}
+                        <img src="{{ producto.imagen.url }}" class="bp-img rounded border" alt="{{ producto.nombre }}">
+                    {% else %}
+                        <div class="bp-img rounded border d-flex align-items-center justify-content-center text-muted"><i class="bi bi-image fs-2"></i></div>
+                    {% endif %}
+                    {% if producto.stock == 0 %}
+                        <span class="badge text-bg-dark position-absolute bottom-0 start-0 m-1">Agotado</span>
+                    {% endif %}
+                </div>
+                <div class="small mt-1 text-truncate" title="{{ producto.nombre }}">{{ producto.nombre }}</div>
+                <div class="small text-muted text-truncate">{{ producto.linea|default_if_none:"" }}</div>
+                <div class="mt-1">{% include "tienda/_precio.html" %}</div>
+            </a>
+            {% endfor %}
+        </div>
+
+        <button type="button" class="flecha flecha-der" aria-label="Siguiente"><i class="bi bi-chevron-right"></i></button>
+    </div>
+
+    <script>
+    (function () {
+        var seccion = document.currentScript.closest("section");
+        var fila = seccion.querySelector(".fila-scroll");
+        var izq = seccion.querySelector(".flecha-izq");
+        var der = seccion.querySelector(".flecha-der");
+
+        function actualizar() {
+            izq.classList.toggle("visible", fila.scrollLeft > 5);
+            der.classList.toggle("visible", fila.scrollLeft + fila.clientWidth < fila.scrollWidth - 5);
+        }
+        izq.addEventListener("click", function () {
+            fila.scrollBy({ left: -fila.clientWidth * 0.8, behavior: "smooth" });
+        });
+        der.addEventListener("click", function () {
+            fila.scrollBy({ left: fila.clientWidth * 0.8, behavior: "smooth" });
+        });
+        fila.addEventListener("scroll", actualizar);
+        window.addEventListener("resize", actualizar);
+        window.addEventListener("load", actualizar);
+        actualizar();
+    })();
+    </script>
+</section>
+{% endif %}

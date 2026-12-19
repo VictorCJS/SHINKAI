@@ -1,0 +1,54 @@
+{% extends "tienda/base.html" %}
+{% block titulo %}{{ info.titulo }} · Secret Store in the Hood{% endblock %}
+
+{% block contenido %}
+<div class="row justify-content-center">
+    <div class="col-lg-8">
+        <h1 class="h3 mb-3">{{ info.titulo }}</h1>
+
+        {% if fotos %}
+        <div id="carruselNosotros" class="carousel slide mb-4" data-bs-ride="carousel">
+            {% if fotos|length > 1 %}
+            <div class="carousel-indicators">
+                {% for f in fotos %}
+                <button type="button" data-bs-target="#carruselNosotros" data-bs-slide-to="{{ forloop.counter0 }}"
+                        {% if forloop.first %}class="active" aria-current="true"{% endif %}
+                        aria-label="Foto {{ forloop.counter }}"></button>
+                {% endfor %}
+            </div>
+            {% endif %}
+            <div class="carousel-inner rounded">
+                {% for f in fotos %}
+                <div class="carousel-item {% if forloop.first %}active{% endif %}">
+                    <img src="{{ f.imagen.url }}" class="d-block w-100" alt="{{ f.pie }}"
+                         style="max-height:420px; object-fit:cover;">
+                    {% if f.pie %}
+                    <div class="carousel-caption d-none d-md-block"
+                         style="background:rgba(0,0,0,.45); border-radius:.5rem;">
+                        <p class="mb-0">{{ f.pie }}</p>
+                    </div>
+                    {% endif %}
+                </div>
+                {% endfor %}
+            </div>
+            {% if fotos|length > 1 %}
+            <button class="carousel-control-prev" type="button" data-bs-target="#carruselNosotros" data-bs-slide="prev">
+                <span class="carousel-control-prev-icon" aria-hidden="true"></span>
+                <span class="visually-hidden">Anterior</span>
+            </button>
+            <button class="carousel-control-next" type="button" data-bs-target="#carruselNosotros" data-bs-slide="next">
+                <span class="carousel-control-next-icon" aria-hidden="true"></span>
+                <span class="visually-hidden">Siguiente</span>
+            </button>
+            {% endif %}
+        </div>
+        {% endif %}
+
+        {% if info.texto %}
+        <div style="white-space: pre-line;">{{ info.texto }}</div>
+        {% else %}
+        <p class="text-muted">Pronto compartiremos nuestra historia.</p>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

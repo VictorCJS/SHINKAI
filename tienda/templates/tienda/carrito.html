@@ -1,0 +1,78 @@
+{% extends "tienda/base.html" %}
+
+{% block titulo %}Carrito{% endblock %}
+
+{% block contenido %}
+<h1 class="mb-4">Tu carrito</h1>
+
+{% if items %}
+<table class="table align-middle">
+    <thead>
+        <tr>
+            <th>Producto</th>
+            <th>Precio</th>
+            <th>Cantidad</th>
+            <th>Subtotal</th>
+            <th></th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for item in items %}
+        <tr>
+            <td>{{ item.producto.nombre }}</td>
+            <td>{% include "tienda/_precio.html" with producto=item.producto %}</td>
+            <td>{{ item.cantidad }}</td>
+            <td>${{ item.subtotal }}</td>
+            <td>
+                <form method="post" action="{% url 'quitar_del_carrito' item.producto.pk %}">
+                    {% csrf_token %}
+                    <button type="submit" class="btn btn-sm btn-outline-danger">Quitar</button>
+                </form>
+            </td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+
+<div class="row justify-content-end">
+    <div class="col-md-5">
+        {% if promo %}
+        <div class="alert alert-success d-flex justify-content-between align-items-center py-2">
+            <span><i class="bi bi-ticket-perforated"></i> Código <strong>{{ promo.codigo }}</strong> ({{ promo.etiqueta_valor }})</span>
+            <form method="post" action="{% url 'quitar_promo' %}">
+                {% csrf_token %}
+                <button type="submit" class="btn btn-sm btn-link text-danger p-0">Quitar</button>
+            </form>
+        </div>
+        {% else %}
+        <form method="post" action="{% url 'aplicar_promo' %}" class="input-group mb-3">
+            {% csrf_token %}
+            <input type="text" name="codigo" class="form-control text-uppercase" placeholder="¿Tienes un código de descuento?" autocomplete="off">
+            <button type="submit" class="btn btn-outline-dark">Aplicar</button>
+        </form>
+        {% endif %}
+
+        <ul class="list-group mb-3">
+            {% if promo %}
+            <li class="list-group-item d-flex justify-content-between">
+                <span>Subtotal</span><span>${{ total }}</span>
+            </li>
+            <li class="list-group-item d-flex justify-content-between text-success">
+                <span>Descuento</span><span>−${{ descuento }}</span>
+            </li>
+            {% endif %}
+            <li class="list-group-item d-flex justify-content-between fw-bold fs-5">
+                <span>Total</span><span>${{ total_final }}</span>
+            </li>
+        </ul>
+        <div class="text-end">
+            <a href="{% url 'checkout' %}" class="btn btn-success">Finalizar compra</a>
+        </div>
+    </div>
+</div>
+{% else %}
+<p>Tu carrito está vacío.</p>
+{% endif %}
+
+<a href="{% url 'lista_productos' %}" class="btn btn-outline-secondary mt-3">Seguir comprando</a>
+{% endblock %}

@@ -1,0 +1,57 @@
+{% extends "tienda/panel_base.html" %}
+{% block titulo %}Clientes{% endblock %}
+{% block panel %}
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+    <h4 class="mb-0"><i class="bi bi-people"></i> Clientes</h4>
+    <a href="{% url 'panel_clientes_csv' %}" class="btn btn-outline-dark">
+        <i class="bi bi-download"></i> Descargar compradores (CSV)
+    </a>
+</div>
+
+<form method="get" class="d-flex gap-2 mb-4">
+    <input type="search" name="q" value="{{ q }}" class="form-control" placeholder="Buscar por nombre, correo o teléfono">
+    <button class="btn btn-outline-dark">Buscar</button>
+    {% if q %}<a href="{% url 'panel_clientes' %}" class="btn btn-link text-secondary">Limpiar</a>{% endif %}
+</form>
+
+<h5>Compradores <span class="text-muted fs-6">({{ compradores|length }})</span></h5>
+<div class="table-responsive mb-4">
+    <table class="table align-middle">
+        <thead><tr><th>Nombre</th><th>Correo</th><th>Teléfono</th><th>Pedidos</th><th>Último pedido</th><th></th></tr></thead>
+        <tbody>
+            {% for c in compradores %}
+            <tr>
+                <td>{{ c.nombre }}</td>
+                <td><a href="mailto:{{ c.email }}">{{ c.email }}</a></td>
+                <td>{{ c.telefono }}</td>
+                <td>{{ c.pedidos }}</td>
+                <td>{{ c.ultimo|date:"d/m/Y" }}</td>
+                <td>{% if c.con_cuenta %}<span class="badge bg-success">Con cuenta</span>{% else %}<span class="badge bg-secondary">Invitado</span>{% endif %}</td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="6" class="text-muted">Aún no hay compradores con correo.</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+
+<h5>Cuentas registradas <span class="text-muted fs-6">({{ total_usuarios }})</span></h5>
+<div class="table-responsive">
+    <table class="table align-middle">
+        <thead><tr><th>Usuario</th><th>Correo</th><th>Registro</th><th>Pedidos</th><th></th></tr></thead>
+        <tbody>
+            {% for u in usuarios %}
+            <tr>
+                <td>{{ u.username }}</td>
+                <td>{% if u.email %}<a href="mailto:{{ u.email }}">{{ u.email }}</a>{% else %}—{% endif %}</td>
+                <td>{{ u.date_joined|date:"d/m/Y" }}</td>
+                <td>{{ u.n_pedidos }}</td>
+                <td>{% if u.is_superuser %}<span class="badge bg-dark">Administrador</span>{% elif u.is_staff %}<span class="badge bg-secondary">Staff</span>{% endif %}</td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="5" class="text-muted">No hay cuentas.</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endblock %}

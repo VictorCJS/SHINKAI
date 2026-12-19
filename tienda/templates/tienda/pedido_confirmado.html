@@ -1,0 +1,164 @@
+{% extends "tienda/base.html" %}
+
+{% block titulo %}Pedido {{ pedido.codigo_legible|default:pedido.pk }} · Secret Store in the Hood{% endblock %}
+
+{% block contenido %}
+{% if pedido.estado == "pagado" %}
+<div class="alert alert-success">
+    <h4 class="alert-heading">¡Compra completada!</h4>
+    <p class="mb-0">Recibimos tu pago. Te avisaremos cuando tu pedido vaya en camino.</p>
+</div>
+{% elif pedido.estado == "por_verificar" %}
+<div class="alert alert-info">
+    <h4 class="alert-heading">Transferencia en revisión</h4>
+    <p>Recibimos tu aviso (clave de rastreo: <strong>{{ pedido.referencia_pago }}</strong>). Confirmaremos tu pago en cuanto veamos el depósito.</p>
+    <a href="{% url 'pagar_pedido' pedido.pk %}" class="btn btn-sm btn-outline-success">
+        Prefiero pagar con Mercado Pago{% if pedido.comision_mp %} · ${{ pedido.total_mp }}{% endif %}
+    </a>
+    {% if pedido.comision_mp %}
+    <p class="small text-muted mt-2 mb-0">Con Mercado Pago se suma ${{ pedido.comision_mp }} de comisión por pago en línea.</p>
+    {% endif %}
+</div>
+{% elif pedido.estado == "pendiente" %}
+<div class="alert alert-warning">
+    <h4 class="alert-heading">¡Pedido registrado! Elige cómo pagar</h4>
+    <p>Tu pedido queda apartado mientras completas el pago.</p>
+    <a href="{% url 'pagar_pedido' pedido.pk %}" class="btn btn-success">
+        Pagar con Mercado Pago{% if pedido.comision_mp %} · ${{ pedido.total_mp }}{% endif %}
+    </a>
+    {% if transferencia.clabe %}
+    <button type="button" class="btn btn-dark" data-bs-toggle="modal" data-bs-target="#modalTransferencia">
+        Pagar por transferencia · ${{ pedido.total }}
+    </button>
+    {% endif %}
+    {% if pedido.comision_mp %}
+    <p class="small text-muted mt-2 mb-0">
+        Con Mercado Pago se suma ${{ pedido.comision_mp }} de comisión por pago en línea.
+        {% if transferencia.clabe %}Por transferencia pagas solo <strong>${{ pedido.total }}</strong>, sin comisión.{% endif %}
+    </p>
+    {% endif %}
+</div>
+{% endif %}
+
+<div class="card mb-3">
+    <div class="card-body">
+        <div class="d-flex justify-content-between align-items-start flex-wrap gap-3">
+            <div>
+                <div class="text-muted small">Código de seguimiento</div>
+                <div class="fs-3 fw-bold font-monospace">{{ pedido.codigo_legible }}</div>
+                <div class="text-muted small">Pedido #{{ pedido.pk }} · {{ pedido.creado|date:"j M Y, H:i" }}</div>
+            </div>
+            <div class="text-end">
+                <div class="text-muted small">Estatus</div>
+                <span class="badge fs-6
+                    {% if pedido.estado == 'cancelado' %}bg-danger
+                    {% elif pedido.estado == 'entregado' %}bg-success
+                    {% elif pedido.estado == 'pendiente' %}bg-warning text-dark
+                    {% else %}bg-primary{% endif %}">
+                    {{ pedido.get_estado_display }}
+                </span>
+            </div>
+        </div>
+        {% if pedido.numero_guia %}
+            <p class="mt-3 mb-0">Número de guía: <strong>{{ pedido.numero_guia }}</strong></p>
+        {% endif %}
+    </div>
+</div>
+
+<ul class="list-group mb-3">
+    {% for item in pedido.items.all %}
+    <li class="list-group-item d-flex justify-content-between">
+        <span>{{ item.cantidad }} x {{ item.nombre }}</span>
+        <span>${{ item.subtotal }}</span>
+    </li>
+    {% endfor %}
+
+    {% if pedido.descuento %}
+    <li class="list-group-item d-flex justify-content-between text-success">
+        <span>Descuento{% if pedido.codigo_promo %} ({{ pedido.codigo_promo }}){% endif %}</span>
+        <span>−${{ pedido.descuento }}</span>
+    </li>
+    {% endif %}
+
+    <li class="list-group-item d-flex justify-content-between fw-bold">
+        <span>Total</span>
+        <span>${{ pedido.total }}</span>
+    </li>
+
+    {% if pedido.pago_id and pedido.comision %}
+    <li class="list-group-item d-flex justify-content-between">
+        <span>Comisión por pago en línea</span>
+        <span>${{ pedido.comision }}</span>
+    </li>
+    <li class="list-group-item d-flex justify-content-between fw-bold">
+        <span>Total pagado</span>
+        <span>${{ pedido.total_mp }}</span>
+    </li>
+    {% endif %}
+</ul>
+
+{% if pedido.direccion %}
+<div class="mb-3">
+    <div class="fw-semibold">Envío a: {{ pedido.nombre }}</div>
+    <div class="text-muted" style="white-space: pre-line;">{{ pedido.direccion }}</div>
+</div>
+{% endif %}
+
+{% if user.is_authenticated %}
+<a href="{% url 'mis_pedidos' %}" class="btn btn-dark">Ver mis pedidos</a>
+{% endif %}
+<a href="{% url 'lista_productos' %}" class="btn btn-outline-secondary">Seguir comprando</a>
+{% if pedido.puede_editar_envio %}
+<a href="{% url 'editar_envio' pedido.pk %}" class="btn btn-outline-dark">Cambiar datos de envío</a>
+{% endif %}
+{% if pedido.puede_cancelar %}
+<form method="post" action="{% url 'cancelar_mi_pedido' pedido.pk %}" class="d-inline"
+      onsubmit="return confirm('¿Cancelar este pedido?');">
+    {% csrf_token %}
+    <button type="submit" class="btn btn-outline-danger">Cancelar pedido</button>
+</form>
+{% endif %}
+
+{% if not user.is_authenticated %}
+<div class="alert alert-light border mt-3 small mb-0">
+    <strong>Compraste sin cuenta.</strong> Guarda tu código <strong>{{ pedido.codigo_legible }}</strong>:
+    con él y tu teléfono puedes revisar el estatus de tu pedido desde cualquier dispositivo en
+    <a href="{% url 'rastrear_pedido' %}">Rastrear pedido</a>.
+</div>
+{% endif %}
+
+{% if transferencia.clabe %}
+<div class="modal fade" id="modalTransferencia" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Pagar por transferencia</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+            <div class="modal-body">
+                <p>Haz una transferencia (SPEI) con estos datos:</p>
+                <ul class="list-group mb-3">
+                    <li class="list-group-item"><strong>Banco:</strong> {{ transferencia.banco }}</li>
+                    <li class="list-group-item"><strong>Beneficiario:</strong> {{ transferencia.beneficiario }}</li>
+                    <li class="list-group-item d-flex justify-content-between align-items-center">
+                        <span><strong>CLABE:</strong> {{ transferencia.clabe }}</span>
+                        <button type="button" class="btn btn-sm btn-outline-secondary"
+                                onclick="navigator.clipboard.writeText('{{ transferencia.clabe|escapejs }}')">Copiar</button>
+                    </li>
+                    <li class="list-group-item"><strong>Monto exacto:</strong> ${{ pedido.total }}</li>
+                    <li class="list-group-item"><strong>Concepto:</strong> Pedido {{ pedido.pk }}</li>
+                </ul>
+                <p class="small text-muted">Después de transferir, escribe aquí la <strong>clave de rastreo</strong> que te da tu banco para que podamos confirmar tu pago.</p>
+                <form method="post" action="{% url 'reportar_transferencia' pedido.pk %}">
+                    {% csrf_token %}
+                    <label for="referencia" class="form-label">Clave de rastreo</label>
+                    <input type="text" name="referencia" id="referencia" class="form-control mb-3"
+                           maxlength="100" required autocomplete="off">
+                    <button type="submit" class="btn btn-success w-100">Ya hice mi transferencia</button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endif %}
+{% endblock %}

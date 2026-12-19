@@ -1,0 +1,32 @@
+{% extends "tienda/base.html" %}
+{% block titulo %}Noticias y eventos · Secret Store in the Hood{% endblock %}
+
+{% block contenido %}
+<h1 class="h3 mb-4">Noticias y eventos</h1>
+
+{% if proximos %}
+<h2 class="h5 mb-3">Próximos eventos</h2>
+<div class="row g-3 mb-4">
+    {% for n in proximos %}
+    <div class="col-md-6">
+        {% include "tienda/_noticia_card.html" %}
+    </div>
+    {% endfor %}
+</div>
+{% endif %}
+
+{% if otras %}
+<h2 class="h5 mb-3">Novedades</h2>
+<div class="row g-3">
+    {% for n in otras %}
+    <div class="col-md-6">
+        {% include "tienda/_noticia_card.html" %}
+    </div>
+    {% endfor %}
+</div>
+{% endif %}
+
+{% if not proximos and not otras %}
+<p class="text-muted">Aún no hay noticias. ¡Vuelve pronto!</p>
+{% endif %}
+{% endblock %}

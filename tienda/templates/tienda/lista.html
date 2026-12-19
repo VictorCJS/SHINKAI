@@ -1,0 +1,261 @@
+{% extends "tienda/base.html" %}
+
+
+{% block menu_movil %}
+<div class="accordion accordion-flush" id="acordeon-cat">
+    <div class="accordion-item">
+        <a class="d-block px-3 py-3 text-decoration-none text-dark" href="{% url 'lista_productos' %}">Todo el catálogo</a>
+    </div>
+    {% for t in menu %}
+    {% if t.hay_submenu %}
+    <div class="accordion-item">
+        <h2 class="accordion-header">
+            <button class="accordion-button collapsed" type="button"
+                    data-bs-toggle="collapse" data-bs-target="#cat-m-{{ forloop.counter }}">{{ t.nombre }}</button>
+        </h2>
+        <div id="cat-m-{{ forloop.counter }}" class="accordion-collapse collapse" data-bs-parent="#acordeon-cat">
+            <div class="list-group list-group-flush">
+                <a class="list-group-item list-group-item-action fw-semibold" href="{{ t.url }}">Ver todo {{ t.nombre }} ({{ t.n }})</a>
+                {% if t.lineas %}
+                    <div class="list-group-item small text-muted text-uppercase">Líneas y marcas</div>
+                    {% for l in t.lineas %}
+                    <a class="list-group-item list-group-item-action ps-4" href="{{ l.url }}">{{ l.nombre }} <span class="text-muted">({{ l.n }})</span></a>
+                    {% endfor %}
+                {% endif %}
+                {% if t.franquicias %}
+                    <div class="list-group-item small text-muted text-uppercase">Franquicias</div>
+                    {% for f in t.franquicias %}
+                    <a class="list-group-item list-group-item-action ps-4" href="{{ f.url }}">{{ f.nombre }} <span class="text-muted">({{ f.n }})</span></a>
+                    {% endfor %}
+                {% endif %}
+            </div>
+        </div>
+    </div>
+    {% else %}
+    <div class="accordion-item">
+        <a class="d-block px-3 py-3 text-decoration-none text-dark" href="{{ t.url }}">{{ t.nombre }}</a>
+    </div>
+    {% endif %}
+    {% endfor %}
+</div>
+{% endblock %}
+
+{% block contenido %}
+<style>
+    .menu-categorias { background: #fff; border: 1px solid #dee2e6; border-radius: .5rem; }
+    .menu-categorias .titulo { font-weight: 600; padding: .6rem 1rem; border-bottom: 1px solid #dee2e6; }
+    .menu-categorias .item-menu { position: relative; border-bottom: 1px solid #f1f3f5; }
+    .menu-categorias .item-menu:last-child { border-bottom: 0; }
+    .menu-categorias .enlace {
+        display: flex; justify-content: space-between; align-items: center;
+        padding: .55rem 1rem; color: #212529; text-decoration: none;
+    }
+    .menu-categorias .item-menu:hover > .enlace,
+    .menu-categorias .enlace:focus { background: #f8f9fa; color: #0d6efd; }
+    .menu-categorias .enlace.activo { font-weight: 600; color: #0d6efd; }
+    .menu-categorias .flyout {
+        display: none; position: absolute; left: 100%; top: 0; z-index: 1050;
+        width: max-content; min-width: 260px; max-width: 520px;
+        background: #fff; border: 1px solid rgba(0,0,0,.15); border-radius: .5rem;
+        box-shadow: 0 .5rem 1rem rgba(0,0,0,.15); padding: .75rem 1rem;
+    }
+    .menu-categorias .flyout ul { columns: 2 150px; column-gap: 1.5rem; padding-left: 0; margin-bottom: .5rem; }
+    .menu-categorias .flyout li { break-inside: avoid; padding: .1rem 0; }
+    .menu-categorias .flyout a { text-decoration: none; }
+    .menu-categorias .flyout a:hover { text-decoration: underline; }
+    .menu-categorias .item-menu:hover > .flyout,
+    .menu-categorias .item-menu:focus-within > .flyout,
+    .menu-categorias .item-menu.abierto > .flyout { display: block; }
+
+    /* Banner con proporción fija: se recorta igual en todas las pantallas.
+       Sube los banners en 1600 x 500 px para que se vean completos. */
+    .banner-img { width: 100%; height: auto; aspect-ratio: 16 / 5; object-fit: cover; }
+    @media (max-width: 575.98px) { .banner-img { aspect-ratio: 16 / 8; } }
+
+    .img-producto {
+        width: 100%;
+        aspect-ratio: 1 / 1;
+        object-fit: cover;
+        background: #f8f9fa;
+    }
+</style>
+
+<div class="row g-4">
+    <!-- Menú de categorías: solo computadora. En celular está en el botón ☰ del encabezado. -->
+    <aside class="col-lg-3 col-xl-2 d-none d-lg-block">
+        <nav class="menu-categorias" aria-label="Categorías">
+            <div class="titulo">Categorías</div>
+            <div class="item-menu">
+                <a class="enlace {% if es_inicio %}activo{% endif %}" href="{% url 'lista_productos' %}">Todo el catálogo</a>
+            </div>
+            {% for t in menu %}
+            <div class="item-menu">
+                <a class="enlace {% if t.activo %}activo{% endif %}" href="{{ t.url }}">
+                    <span>{{ t.nombre }}</span>
+                    {% if t.hay_submenu %}<span aria-hidden="true">›</span>{% endif %}
+                </a>
+                {% if t.hay_submenu %}
+                <div class="flyout">
+                    <a class="fw-bold d-block mb-2" href="{{ t.url }}">Ver todo {{ t.nombre }} ({{ t.n }})</a>
+                    {% if t.lineas %}
+                        <div class="small text-muted text-uppercase mb-1">Líneas y marcas</div>
+                        <ul class="list-unstyled">
+                            {% for l in t.lineas %}
+                            <li><a href="{{ l.url }}">{{ l.nombre }} <span class="text-muted">({{ l.n }})</span></a></li>
+                            {% endfor %}
+                        </ul>
+                    {% endif %}
+                    {% if t.franquicias %}
+                        <div class="small text-muted text-uppercase mb-1">Franquicias</div>
+                        <ul class="list-unstyled">
+                            {% for f in t.franquicias %}
+                            <li><a href="{{ f.url }}">{{ f.nombre }} <span class="text-muted">({{ f.n }})</span></a></li>
+                            {% endfor %}
+                        </ul>
+                    {% endif %}
+                </div>
+                {% endif %}
+            </div>
+            {% endfor %}
+        </nav>
+    </aside>
+
+    <section class="col-lg-9 col-xl-10">
+
+        <!-- 1. Banners -->
+        {% if banners %}
+        <div id="carruselBanners" class="carousel slide mb-4" data-bs-ride="carousel">
+            {% if banners|length > 1 %}
+            <div class="carousel-indicators">
+                {% for banner in banners %}
+                <button type="button" data-bs-target="#carruselBanners" data-bs-slide-to="{{ forloop.counter0 }}"
+                        {% if forloop.first %}class="active" aria-current="true"{% endif %}
+                        aria-label="Banner {{ forloop.counter }}"></button>
+                {% endfor %}
+            </div>
+            {% endif %}
+            <div class="carousel-inner rounded overflow-hidden">
+                {% for banner in banners %}
+                <div class="carousel-item {% if forloop.first %}active{% endif %}" data-bs-interval="5000">
+                    {% if banner.enlace %}<a href="{{ banner.enlace }}">{% endif %}
+                    <img src="{{ banner.imagen.url }}" class="d-block w-100 banner-img"
+                         alt="{{ banner.titulo|default:'Banner' }}">
+                    {% if banner.enlace %}</a>{% endif %}
+                    {% if banner.titulo or banner.subtitulo %}
+                    <div class="carousel-caption d-none d-md-block" style="background: rgba(0,0,0,.45); border-radius: .5rem;">
+                        <h4>{{ banner.titulo }}</h4>
+                        <p class="mb-0">{{ banner.subtitulo }}</p>
+                    </div>
+                    {% endif %}
+                </div>
+                {% endfor %}
+            </div>
+            {% if banners|length > 1 %}
+            <button class="carousel-control-prev" type="button" data-bs-target="#carruselBanners" data-bs-slide="prev">
+                <span class="carousel-control-prev-icon" aria-hidden="true"></span>
+                <span class="visually-hidden">Anterior</span>
+            </button>
+            <button class="carousel-control-next" type="button" data-bs-target="#carruselBanners" data-bs-slide="next">
+                <span class="carousel-control-next-icon" aria-hidden="true"></span>
+                <span class="visually-hidden">Siguiente</span>
+            </button>
+            {% endif %}
+        </div>
+        {% endif %}
+
+        <!-- 2. Te puede interesar (solo aparece si ya viste productos) -->
+        {% include "tienda/_bloque_productos.html" with productos=sugeridos titulo="Te puede interesar" %}
+
+        <!-- 3. Nuevos lanzamientos -->
+        {% if nuevos %}
+        {% include "tienda/_bloque_productos.html" with productos=nuevos titulo="Nuevos lanzamientos" fecha_nota=nuevos.0.creado|date:"d/m/Y" %}
+        {% endif %}
+
+        <!-- 4. Catálogo -->
+        <h4 class="mb-3">{{ titulo_lista }} <span class="text-muted fs-6">({{ pagina.paginator.count }})</span></h4>
+
+        <div class="row row-cols-2 row-cols-md-3 row-cols-xl-4 g-3">
+            {% for producto in productos %}
+            <div class="col">
+                <div class="card h-100">
+                    <a href="{% url 'detalle_producto' producto.pk %}" class="position-relative d-block">
+                        {% if producto.imagen %}
+                            <img src="{{ producto.imagen.url }}" class="img-producto card-img-top" alt="{{ producto.nombre }}">
+                        {% else %}
+                            <div class="img-producto card-img-top d-flex align-items-center justify-content-center text-muted"><i class="bi bi-image fs-2"></i></div>
+                        {% endif %}
+                        {% if producto.condicion %}
+                            <span class="badge text-bg-dark position-absolute top-0 start-0 m-2">{{ producto.condicion.nombre }}</span>
+                        {% endif %}
+                        {% if producto.es_nuevo %}
+                            <span class="badge text-bg-danger position-absolute top-0 end-0 m-2">Nuevo</span>
+                        {% endif %}
+                    </a>
+                    <div class="card-body p-2">
+                        <h6 class="card-title mb-1">
+                            <a href="{% url 'detalle_producto' producto.pk %}" class="text-decoration-none text-dark">{{ producto.nombre }}</a>
+                        </h6>
+                        <div class="small text-muted">
+                            {{ producto.tipo|default_if_none:"" }}{% if producto.franquicia %} · {{ producto.franquicia }}{% endif %}
+                        </div>
+                        {% if producto.linea %}<div class="small text-muted">{{ producto.linea }}</div>{% endif %}
+                        <div class="mt-1">{% include "tienda/_precio.html" %}</div>
+                    </div>
+                    <div class="card-footer bg-transparent border-0 pt-0 pb-2 px-2">
+                        {% if producto.stock > 0 %}
+                        <form method="post" action="{% url 'agregar_al_carrito' producto.pk %}">
+                            {% csrf_token %}
+                            <button type="submit" class="btn btn-dark btn-sm w-100">
+                                <i class="bi bi-cart-plus me-1"></i>Agregar al carrito
+                            </button>
+                        </form>
+                        {% else %}
+                        <button type="button" class="btn btn-outline-secondary btn-sm w-100" disabled>Agotado</button>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+            {% empty %}
+                <p>No hay productos con esa combinación.</p>
+            {% endfor %}
+        </div>
+
+        {% if pagina.paginator.num_pages > 1 %}
+        <nav class="mt-4" aria-label="Páginas">
+            <ul class="pagination justify-content-center">
+                {% if pagina.has_previous %}
+                <li class="page-item"><a class="page-link" href="{{ prefijo }}pagina={{ pagina.previous_page_number }}">Anterior</a></li>
+                {% endif %}
+                <li class="page-item disabled"><span class="page-link">Página {{ pagina.number }} de {{ pagina.paginator.num_pages }}</span></li>
+                {% if pagina.has_next %}
+                <li class="page-item"><a class="page-link" href="{{ prefijo }}pagina={{ pagina.next_page_number }}">Siguiente</a></li>
+                {% endif %}
+            </ul>
+        </nav>
+        {% endif %}
+
+        <!-- 5. Vistos recientemente: tira de miniaturas al final -->
+        {% include "tienda/_vistos_tira.html" %}
+    </section>
+</div>
+
+<script>
+(function () {
+    // En pantallas táctiles grandes no hay "pasar el cursor": el primer toque abre el submenú.
+    var tactil = window.matchMedia("(hover: none) and (min-width: 992px)");
+    document.querySelectorAll(".menu-categorias .item-menu").forEach(function (item) {
+        var enlace = item.querySelector(".enlace");
+        if (!item.querySelector(".flyout")) { return; }
+        enlace.addEventListener("click", function (e) {
+            if (!tactil.matches) { return; }
+            e.preventDefault();
+            var estabaAbierto = item.classList.contains("abierto");
+            document.querySelectorAll(".menu-categorias .item-menu.abierto").forEach(function (i) {
+                i.classList.remove("abierto");
+            });
+            if (!estabaAbierto) { item.classList.add("abierto"); }
+        });
+    });
+})();
+</script>
+{% endblock %}

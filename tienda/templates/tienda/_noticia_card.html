@@ -1,0 +1,18 @@
+<div class="card h-100">
+    {% if n.imagen %}
+    <img src="{{ n.imagen.url }}" class="card-img-top" alt="{{ n.titulo }}" style="max-height: 220px; object-fit: cover;">
+    {% endif %}
+    <div class="card-body">
+        <h3 class="h5 card-title">{{ n.titulo }}</h3>
+        {% if n.fecha_evento %}
+        <p class="mb-1 small"><i class="bi bi-calendar-event"></i> {{ n.fecha_evento|date:"j \d\e F \d\e Y" }}</p>
+        {% endif %}
+        {% if n.lugar %}
+        <p class="mb-2 small"><i class="bi bi-geo-alt"></i> {{ n.lugar }}</p>
+        {% endif %}
+        <p class="card-text" style="white-space: pre-line;">{{ n.contenido }}</p>
+        {% if n.enlace %}
+        <a href="{{ n.enlace }}" target="_blank" rel="noopener noreferrer" class="btn btn-dark btn-sm">Más información</a>
+        {% endif %}
+    </div>
+</div>

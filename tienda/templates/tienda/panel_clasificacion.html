@@ -1,0 +1,141 @@
+{% extends "tienda/panel_base.html" %}
+
+{% block titulo %}Franquicias y tipos{% endblock %}
+
+{% block panel %}
+<div class="row g-4">
+    <div class="col-md-6">
+        <h5>Franquicias</h5>
+        <form method="post" class="d-flex gap-2 mb-2">
+            {% csrf_token %}
+            {{ form_franquicia.nombre }}
+            <button type="submit" name="guardar_franquicia" class="btn btn-dark">Agregar</button>
+        </form>
+        {% for error in form_franquicia.non_field_errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+        {% for error in form_franquicia.nombre.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+
+        <ul class="list-group mt-3">
+            {% for f in franquicias %}
+            <li class="list-group-item d-flex justify-content-between align-items-center gap-2">
+                <span>{{ f.nombre }} <span class="badge bg-secondary">{{ f.total }}</span></span>
+                <span class="d-flex gap-1">
+                    <a href="{% url 'panel_etiqueta_editar' 'franquicia' f.pk %}" class="btn btn-sm btn-outline-dark">Editar</a>
+                    {% if f.total == 0 %}
+                    <form method="post" action="{% url 'panel_etiqueta_borrar' 'franquicia' f.pk %}"
+                          onsubmit="return confirm('¿Eliminar «{{ f.nombre|escapejs }}»?');">
+                        {% csrf_token %}
+                        <button type="submit" class="btn btn-sm btn-outline-danger">Eliminar</button>
+                    </form>
+                    {% else %}
+                    <button type="button" class="btn btn-sm btn-outline-secondary" disabled
+                            title="La usan productos: cámbiales la franquicia primero">Eliminar</button>
+                    {% endif %}
+                </span>
+            </li>
+            {% empty %}
+            <li class="list-group-item">Aún no hay franquicias.</li>
+            {% endfor %}
+        </ul>
+
+        <h5 class="mt-4">Líneas y marcas</h5>
+        <p class="text-muted small mb-2">Se crean al escribirlas en un producto. Aquí puedes corregirlas.</p>
+        <ul class="list-group">
+            {% for l in lineas %}
+            <li class="list-group-item d-flex justify-content-between align-items-center gap-2">
+                <span>{{ l.nombre }} <span class="badge bg-secondary">{{ l.total }}</span></span>
+                <span class="d-flex gap-1">
+                    <a href="{% url 'panel_etiqueta_editar' 'linea' l.pk %}" class="btn btn-sm btn-outline-dark">Editar</a>
+                    {% if l.total == 0 %}
+                    <form method="post" action="{% url 'panel_etiqueta_borrar' 'linea' l.pk %}"
+                          onsubmit="return confirm('¿Eliminar «{{ l.nombre|escapejs }}»?');">
+                        {% csrf_token %}
+                        <button type="submit" class="btn btn-sm btn-outline-danger">Eliminar</button>
+                    </form>
+                    {% else %}
+                    <button type="button" class="btn btn-sm btn-outline-secondary" disabled
+                            title="La usan productos: cámbiales la línea primero">Eliminar</button>
+                    {% endif %}
+                </span>
+            </li>
+            {% empty %}
+            <li class="list-group-item">Aún no hay líneas.</li>
+            {% endfor %}
+        </ul>
+    </div>
+
+    <div class="col-md-6">
+        <h5>Tipos de producto</h5>
+        <form method="post" class="d-flex gap-2 mb-2">
+            {% csrf_token %}
+            {{ form_tipo.nombre }}
+            <button type="submit" name="guardar_tipo" class="btn btn-dark">Agregar</button>
+        </form>
+        {% for error in form_tipo.non_field_errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+        {% for error in form_tipo.nombre.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+
+        <h6 class="mt-4">Agregar un estado a un tipo</h6>
+        <form method="post" class="row g-2 mb-2">
+            {% csrf_token %}
+            <div class="col-5">{{ form_condicion.tipo }}</div>
+            <div class="col-5">{{ form_condicion.nombre }}</div>
+            <div class="col-2"><button type="submit" name="guardar_condicion" class="btn btn-dark w-100">+</button></div>
+        </form>
+        {% for error in form_condicion.non_field_errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+        {% for error in form_condicion.tipo.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+        {% for error in form_condicion.nombre.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+
+        <ul class="list-group mt-3">
+            {% for t in tipos %}
+            <li class="list-group-item">
+                <div class="d-flex justify-content-between align-items-center gap-2">
+                    <span class="fw-bold">{{ t.nombre }} <span class="badge bg-secondary">{{ t.total }}</span></span>
+                    <span class="d-flex gap-1">
+                        <a href="{% url 'panel_etiqueta_editar' 'tipo' t.pk %}" class="btn btn-sm btn-outline-dark">Editar</a>
+                        {% if t.total == 0 %}
+                        <form method="post" action="{% url 'panel_etiqueta_borrar' 'tipo' t.pk %}"
+                              onsubmit="return confirm('¿Eliminar el tipo «{{ t.nombre|escapejs }}» y sus estados?');">
+                            {% csrf_token %}
+                            <button type="submit" class="btn btn-sm btn-outline-danger">Eliminar</button>
+                        </form>
+                        {% else %}
+                        <button type="button" class="btn btn-sm btn-outline-secondary" disabled
+                                title="Lo usan productos: cámbiales el tipo primero">Eliminar</button>
+                        {% endif %}
+                    </span>
+                </div>
+
+                <div class="mt-2 d-flex flex-wrap gap-2">
+                    {% for c in t.condiciones.all %}
+                    <span class="border rounded px-2 py-1 d-inline-flex align-items-center gap-2 bg-light">
+                        {{ c.nombre }}
+                        <a href="{% url 'panel_estado_editar' c.pk %}" class="text-decoration-none" title="Editar">✎</a>
+                        <form method="post" action="{% url 'panel_estado_borrar' c.pk %}" class="d-inline"
+                              onsubmit="return confirm('¿Eliminar el estado «{{ c.nombre|escapejs }}» de {{ t.nombre|escapejs }}?{% if c.productos.count %} Lo tienen {{ c.productos.count }} producto(s) y quedarán sin estado.{% endif %}');">
+                            {% csrf_token %}
+                            <button type="submit" class="btn btn-link p-0 text-danger text-decoration-none" title="Eliminar">×</button>
+                        </form>
+                    </span>
+                    {% empty %}
+                    <span class="text-muted small">Sin estados definidos.</span>
+                    {% endfor %}
+                </div>
+
+                <form method="post" class="d-flex align-items-center gap-2 mt-2">
+                    {% csrf_token %}
+                    <input type="hidden" name="tipo_id" value="{{ t.pk }}">
+                    <span class="small text-muted text-nowrap">Menú lateral muestra:</span>
+                    <select name="submenu" class="form-select form-select-sm">
+                        {% for valor, etiqueta in submenus %}
+                        <option value="{{ valor }}" {% if t.submenu == valor %}selected{% endif %}>{{ etiqueta }}</option>
+                        {% endfor %}
+                    </select>
+                    <button type="submit" name="guardar_submenu" class="btn btn-sm btn-outline-dark">Guardar</button>
+                </form>
+            </li>
+            {% empty %}
+            <li class="list-group-item">Aún no hay tipos.</li>
+            {% endfor %}
+        </ul>
+    </div>
+</div>
+{% endblock %}

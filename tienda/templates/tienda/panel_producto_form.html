@@ -1,0 +1,165 @@
+{% extends "tienda/panel_base.html" %}
+
+{% block titulo %}{% if producto %}Editar producto{% else %}Nuevo producto{% endif %}{% endblock %}
+
+{% block panel %}
+<h4 class="mb-3">{% if producto %}Editar: {{ producto.nombre }}{% else %}Nuevo producto{% endif %}</h4>
+
+<form method="post" enctype="multipart/form-data" class="col-md-8 px-0" autocomplete="off">
+    {% csrf_token %}
+    {% for error in form.non_field_errors %}<div class="alert alert-danger">{{ error }}</div>{% endfor %}
+
+    {% for campo in form %}
+    {% if campo.name != "eliminar_imagenes" %}
+    <div class="mb-3">
+        <label class="form-label" for="{{ campo.id_for_label }}">{{ campo.label }}</label>
+        {{ campo }}
+        {% if campo.name == "franquicia_texto" or campo.name == "tipo_texto" or campo.name == "linea_texto" or campo.name == "condicion" %}
+            <div id="aviso-{{ campo.name }}" class="form-text text-primary"></div>
+        {% endif %}
+        {% if campo.help_text %}<div class="form-text">{{ campo.help_text }}</div>{% endif %}
+        {% if campo.errors %}<div class="text-danger small">{{ campo.errors|join:", " }}</div>{% endif %}
+    </div>
+    {% endif %}
+    {% endfor %}
+
+    {% if producto and producto.imagenes.all %}
+    <div class="mb-3">
+        <label class="form-label">Fotos adicionales actuales</label>
+        <div class="d-flex flex-wrap gap-3">
+            {% for foto in producto.imagenes.all %}
+            <div class="text-center">
+                <img src="{{ foto.imagen.url }}" alt="" height="90" class="border rounded d-block mb-1">
+                <label class="small"><input type="checkbox" name="eliminar_imagenes" value="{{ foto.pk }}"> Quitar</label>
+            </div>
+            {% endfor %}
+        </div>
+        <div class="form-text">Marca las que quieras quitar y pulsa Guardar.</div>
+    </div>
+    {% endif %}
+
+    <button type="submit" class="btn btn-success">Guardar</button>
+    <a href="{% url 'panel_productos' %}" class="btn btn-outline-secondary">Cancelar</a>
+</form>
+
+<datalist id="lista-franquicias">
+    {% for nombre in franquicias %}<option value="{{ nombre }}"></option>{% endfor %}
+</datalist>
+<datalist id="lista-tipos">
+    {% for nombre in tipos %}<option value="{{ nombre }}"></option>{% endfor %}
+</datalist>
+<datalist id="lista-lineas">
+    {% for nombre in lineas %}<option value="{{ nombre }}"></option>{% endfor %}
+</datalist>
+{{ franquicias|json_script:"datos-franquicias" }}
+{{ tipos|json_script:"datos-tipos" }}
+{{ lineas|json_script:"datos-lineas" }}
+{{ lineas_info|json_script:"datos-lineas-info" }}
+
+<script>
+(function () {
+    function normalizar(t) {
+        return t.trim().replace(/\s+/g, " ").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+    }
+
+    function vincular(idCampo, idDatos, etiqueta) {
+        var campo = document.getElementById(idCampo);
+        var aviso = document.getElementById("aviso-" + campo.name);
+        var existentes = JSON.parse(document.getElementById(idDatos).textContent);
+
+        function actualizar() {
+            var texto = normalizar(campo.value);
+            if (!texto) { aviso.textContent = ""; return; }
+            var existe = existentes.some(function (n) { return normalizar(n) === texto; });
+            aviso.textContent = existe ? "" : "Se creará " + etiqueta + " «" + campo.value.trim() + "».";
+        }
+        campo.addEventListener("input", actualizar);
+        actualizar();
+    }
+
+    vincular("id_franquicia_texto", "datos-franquicias", "la franquicia");
+    vincular("id_tipo_texto", "datos-tipos", "el tipo");
+    vincular("id_linea_texto", "datos-lineas", "la línea");
+
+    // Los estados mostrados dependen del tipo escrito.
+    var tipo = document.getElementById("id_tipo_texto");
+    var condicion = document.getElementById("id_condicion");
+    var avisoCondicion = document.getElementById("aviso-condicion");
+
+    function filtrarEstados() {
+        var texto = normalizar(tipo.value);
+        var visibles = 0;
+        Array.prototype.forEach.call(condicion.options, function (op) {
+            if (!op.value) { op.hidden = false; op.disabled = false; return; }
+            var coincide = normalizar(op.getAttribute("data-tipo") || "") === texto;
+            op.hidden = !coincide;
+            op.disabled = !coincide;
+            if (coincide) { visibles++; }
+        });
+        var actual = condicion.options[condicion.selectedIndex];
+        if (actual && actual.value && actual.disabled) { condicion.value = ""; }
+        avisoCondicion.textContent = (texto && visibles === 0)
+            ? "Este tipo aún no tiene estados. Agrégalos en Franquicias y tipos."
+            : "";
+    }
+    tipo.addEventListener("input", filtrarEstados);
+    filtrarEstados();
+
+    // Presentación solo para TCG
+    var presentacion = document.getElementById("id_presentacion");
+    if (presentacion) {
+        var bloquePresentacion = presentacion.closest(".mb-3");
+
+        function mostrarPresentacion() {
+            var esTcg = normalizar(tipo.value) === "tcg";
+            bloquePresentacion.hidden = !esTcg;
+            if (!esTcg) { presentacion.value = ""; }
+        }
+        tipo.addEventListener("input", mostrarPresentacion);
+        mostrarPresentacion();
+    }
+
+    // Sugerencias de línea según tipo y franquicia
+    var franquicia = document.getElementById("id_franquicia_texto");
+    var listaLineas = document.getElementById("lista-lineas");
+    var infoLineas = JSON.parse(document.getElementById("datos-lineas-info").textContent);
+
+    function filtrarLineas() {
+        var t = normalizar(tipo.value);
+        var f = normalizar(franquicia.value);
+        listaLineas.innerHTML = "";
+        infoLineas.forEach(function (l) {
+            var lt = normalizar(l.tipo__nombre || "");
+            var lf = normalizar(l.franquicia__nombre || "");
+            if (t && lt && lt !== t) { return; }   // es de otro tipo
+            if (f && lf && lf !== f) { return; }   // es de otra franquicia
+            var op = document.createElement("option");
+            op.value = l.nombre;
+            listaLineas.appendChild(op);
+        });
+    }
+    tipo.addEventListener("input", filtrarLineas);
+    franquicia.addEventListener("input", filtrarLineas);
+    filtrarLineas();
+
+    // Código de barras: el Enter del lector no debe enviar el formulario,
+    // y al entrar al campo se selecciona todo para que el escaneo reemplace el código anterior.
+    var codigo = document.getElementById("id_codigo_barras");
+    if (codigo) {
+        codigo.addEventListener("keydown", function (e) {
+            if (e.key === "Enter") { e.preventDefault(); }
+        });
+        codigo.addEventListener("focus", function () { codigo.select(); });
+    }
+})();
+</script>
+<script>
+(function () {
+    const c = new URLSearchParams(location.search).get("codigo");
+    const campo = document.getElementById("id_codigo_barras");
+    if (c && campo && !campo.value) {
+        campo.value = c.toUpperCase();
+    }
+})();
+</script>
+{% endblock %}

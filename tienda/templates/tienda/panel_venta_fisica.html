@@ -1,0 +1,432 @@
+{% extends "tienda/panel_base.html" %}
+
+{% block titulo %}Venta en tienda{% endblock %}
+
+{% block panel %}
+<style>
+    #tabla-resultados .solo-venta,
+    #tabla-venta .solo-resultados { display: none; }
+    #tabla-venta td { vertical-align: middle; }
+    .fila-producto { transition: background-color .3s; }
+</style>
+
+<form method="post" id="form-venta">
+    {% csrf_token %}
+
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <h5 class="mb-0">Venta en tienda</h5>
+        <a href="{% url 'panel_ventas' %}" class="btn btn-outline-dark btn-sm">Ventas y corte del día</a>
+    </div>
+
+    <div class="row g-4">
+
+        <!-- ================= Buscar / escanear ================= -->
+        <div class="col-lg-6">
+            <div class="input-group input-group-lg">
+                <span class="input-group-text"><i class="bi bi-upc-scan"></i></span>
+                <input type="text" id="buscador" class="form-control"
+                       placeholder="Escanea el código o escribe para buscar…"
+                       autocomplete="off" autofocus>
+            </div>
+            <div id="aviso" class="small fw-semibold mt-1 mb-2" style="min-height: 1.4em;"></div>
+
+            <div id="pista" class="text-muted text-center py-5 border rounded bg-light">
+                <i class="bi bi-search fs-3 d-block mb-2"></i>
+                Escanea un producto o escribe su nombre<br>para empezar la venta.
+            </div>
+
+            <div id="caja-resultados" class="table-responsive" style="display: none;">
+                <table id="tabla-resultados" class="table table-hover align-middle mb-0">
+                    <thead>
+                        <tr>
+                            <th>Producto</th>
+                            <th class="solo-resultados">Stock</th>
+                            <th class="solo-resultados">Precio</th>
+                            <th></th>
+                        </tr>
+                    </thead>
+                    <tbody id="resultados">
+                        {% for p in productos %}
+                        <tr class="fila-producto" style="display: none;"
+                            data-codigo="{{ p.codigo_barras|default_if_none:'' }}"
+                            data-nombre="{{ p.nombre }} {{ p.tipo|default_if_none:'' }} {{ p.franquicia|default_if_none:'' }} {{ p.codigo_barras|default_if_none:'' }}">
+                            <td>
+                                <div class="fw-semibold nombre-producto">{{ p.nombre }}</div>
+                                <div class="small text-muted">
+                                    {{ p.tipo|default_if_none:"" }}{% if p.franquicia %} · {{ p.franquicia }}{% endif %}
+                                    {% if p.codigo_barras %}· {{ p.codigo_barras }}{% endif %}
+                                    <span class="solo-venta">· stock {{ p.stock }}</span>
+                                </div>
+                            </td>
+                            <td class="solo-resultados">{{ p.stock }}</td>
+                            <td class="solo-resultados fw-semibold">${{ p.precio_final|stringformat:".2f" }}</td>
+                            <td class="solo-venta" style="width: 105px;">
+                                <input type="text" inputmode="decimal" name="precio_{{ p.pk }}"
+                                       value="{{ p.precio_final|stringformat:'.2f' }}"
+                                       class="form-control form-control-sm campo-precio">
+                            </td>
+                            <td class="solo-venta" style="width: 125px;">
+                                <div class="input-group input-group-sm flex-nowrap">
+                                    <button type="button" class="btn btn-outline-secondary btn-menos">−</button>
+                                    <input type="number" name="cant_{{ p.pk }}" min="0" max="{{ p.stock }}" value="0"
+                                           class="form-control text-center campo-cantidad">
+                                    <button type="button" class="btn btn-outline-secondary btn-mas">+</button>
+                                </div>
+                            </td>
+                            <td class="solo-venta text-end fw-semibold subtotal">$0.00</td>
+                            <td class="text-end">
+                                <button type="button" class="btn btn-sm btn-success btn-agregar solo-resultados">Agregar</button>
+                                <button type="button" class="btn btn-sm btn-outline-danger btn-quitar solo-venta" title="Quitar de la venta">×</button>
+                            </td>
+                        </tr>
+                        {% empty %}
+                        <tr><td colspan="4">No hay productos con stock.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            <div id="aviso-lista" class="form-text"></div>
+        </div>
+
+        <!-- ================= Venta actual ================= -->
+        <div class="col-lg-6">
+            <div class="card border-success shadow-sm sticky-top" style="top: 1rem;">
+                <div class="card-header bg-success text-white d-flex justify-content-between align-items-center">
+                    <strong>Venta actual</strong>
+                    <span id="n-piezas" class="badge bg-light text-success">0 piezas</span>
+                </div>
+                <div class="card-body">
+
+                    <div id="venta-vacia" class="text-center text-muted py-4">
+                        Aún no hay productos en esta venta.
+                    </div>
+
+                    <div id="caja-venta" class="table-responsive" style="display: none;">
+                        <table id="tabla-venta" class="table align-middle mb-2">
+                            <thead>
+                                <tr>
+                                    <th>Producto</th>
+                                    <th class="solo-venta">Precio</th>
+                                    <th class="solo-venta">Cant.</th>
+                                    <th class="solo-venta text-end">Subtotal</th>
+                                    <th></th>
+                                </tr>
+                            </thead>
+                            <tbody id="venta"></tbody>
+                        </table>
+                    </div>
+
+                    <div class="d-flex justify-content-between align-items-center border-top pt-3 mb-3">
+                        <span class="fs-5">Total</span>
+                        <span class="display-6 fw-bold" id="total-venta">$0.00</span>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label" for="cliente">Cliente (opcional)</label>
+                        <input type="text" name="cliente" id="cliente" class="form-control" maxlength="200">
+                    </div>
+
+                    <div class="mb-3">
+                        <div class="form-check form-check-inline">
+                            <input class="form-check-input" type="radio" name="metodo_pago" id="m-efectivo" value="efectivo" checked>
+                            <label class="form-check-label" for="m-efectivo">Efectivo</label>
+                        </div>
+                        <div class="form-check form-check-inline">
+                            <input class="form-check-input" type="radio" name="metodo_pago" id="m-transferencia" value="transferencia">
+                            <label class="form-check-label" for="m-transferencia">Transferencia</label>
+                        </div>
+                    </div>
+
+                    <div id="bloque-efectivo" class="mb-3">
+                        <label class="form-label" for="recibido">Monto recibido</label>
+                        <input type="text" inputmode="decimal" name="recibido" id="recibido" class="form-control"
+                               placeholder="Déjalo vacío si pagó exacto">
+                        <div class="form-text fw-bold fs-6" id="cambio"></div>
+                    </div>
+
+                    <div id="bloque-transferencia" class="mb-3" style="display: none;">
+                        <label class="form-label" for="referencia">Referencia o clave de rastreo (opcional)</label>
+                        <input type="text" name="referencia" id="referencia" class="form-control" maxlength="100">
+                        <div class="form-check mt-2">
+                            <input class="form-check-input" type="checkbox" name="transferencia_confirmada" id="transferencia_confirmada">
+                            <label class="form-check-label" for="transferencia_confirmada">
+                                Confirmo que ya recibí la transferencia en mi banco
+                            </label>
+                        </div>
+                    </div>
+
+                    <button type="submit" id="btn-cobrar" class="btn btn-success btn-lg w-100" disabled>
+                        Cobrar y registrar venta
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+</form>
+
+<script>
+(function () {
+    var LIMITE = 8;
+
+    var form = document.getElementById("form-venta");
+    var filas = Array.prototype.slice.call(document.querySelectorAll(".fila-producto"));
+    var resultados = document.getElementById("resultados");
+    var venta = document.getElementById("venta");
+    var cajaResultados = document.getElementById("caja-resultados");
+    var cajaVenta = document.getElementById("caja-venta");
+    var ventaVacia = document.getElementById("venta-vacia");
+    var pista = document.getElementById("pista");
+    var buscador = document.getElementById("buscador");
+    var aviso = document.getElementById("aviso");
+    var avisoLista = document.getElementById("aviso-lista");
+    var totalEl = document.getElementById("total-venta");
+    var piezasEl = document.getElementById("n-piezas");
+    var boton = document.getElementById("btn-cobrar");
+    var recibido = document.getElementById("recibido");
+    var cambioEl = document.getElementById("cambio");
+    var bloqueEfectivo = document.getElementById("bloque-efectivo");
+    var bloqueTransf = document.getElementById("bloque-transferencia");
+    var confirmada = document.getElementById("transferencia_confirmada");
+    var metodos = document.querySelectorAll("input[name=metodo_pago]");
+
+    var porCodigo = {};
+    filas.forEach(function (fila) {
+        var c = (fila.dataset.codigo || "").trim().toUpperCase();
+        if (c) { porCodigo[c] = fila; }
+    });
+
+    function dinero(c) { return "$" + (c / 100).toFixed(2); }
+    function aCentavos(texto) {
+        var n = parseFloat(String(texto).replace(",", ".").trim());
+        return isNaN(n) ? NaN : Math.round(n * 100);
+    }
+    function normalizar(t) {
+        return t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+    }
+    function metodoActual() {
+        return document.querySelector("input[name=metodo_pago]:checked").value;
+    }
+    function enVenta(fila) { return fila.parentNode === venta; }
+    function campoCant(fila) { return fila.querySelector(".campo-cantidad"); }
+    function cantidadDe(fila) { return parseInt(campoCant(fila).value, 10) || 0; }
+    function nombreDe(fila) { return fila.querySelector(".nombre-producto").textContent.trim(); }
+
+    // ---- Avisos y sonido ----
+
+    function avisar(texto, tipo) {
+        aviso.textContent = texto;
+        aviso.className = "small fw-semibold mt-1 mb-2 text-" + tipo;
+    }
+
+    function pitido(bien) {
+        try {
+            var Audio = window.AudioContext || window.webkitAudioContext;
+            if (!Audio) { return; }
+            var ctx = new Audio();
+            var osc = ctx.createOscillator();
+            var vol = ctx.createGain();
+            osc.type = "square";
+            osc.frequency.value = bien ? 1200 : 300;
+            vol.gain.value = 0.05;
+            osc.connect(vol);
+            vol.connect(ctx.destination);
+            osc.start();
+            osc.stop(ctx.currentTime + (bien ? 0.08 : 0.25));
+            osc.onended = function () { ctx.close(); };
+        } catch (e) { /* sin sonido, no pasa nada */ }
+    }
+
+    // ---- Cantidades: la fila se mueve a «Venta actual» o regresa a los resultados ----
+
+    function setCantidad(fila, n) {
+        var campo = campoCant(fila);
+        var max = parseInt(campo.max, 10) || 0;
+        n = Math.max(0, Math.min(n, max));
+        campo.value = n;
+        if (n > 0 && !enVenta(fila)) {
+            venta.insertBefore(fila, venta.firstChild);
+            fila.style.display = "";
+        } else if (n === 0 && enVenta(fila)) {
+            resultados.appendChild(fila);
+        }
+        refrescar();
+    }
+
+    function resaltar(fila) {
+        fila.classList.add("table-success");
+        setTimeout(function () { fila.classList.remove("table-success"); }, 700);
+    }
+
+    function agregarFila(fila) {
+        var actual = cantidadDe(fila);
+        var max = parseInt(campoCant(fila).max, 10) || 0;
+        if (actual >= max) {
+            avisar("«" + nombreDe(fila) + "»: no hay más piezas en stock (" + max + ").", "warning");
+            pitido(false);
+            return false;
+        }
+        setCantidad(fila, actual + 1);
+        resaltar(fila);
+        var precio = aCentavos(fila.querySelector(".campo-precio").value);
+        avisar("✔ " + nombreDe(fila) + (isNaN(precio) ? "" : " · " + dinero(precio)) + " · cantidad " + cantidadDe(fila), "success");
+        pitido(true);
+        return true;
+    }
+
+    // ---- Búsqueda: no se muestra nada hasta escribir ----
+
+    function filtrar() {
+        var q = normalizar(buscador.value.trim());
+        var coincidencias = 0, mostrados = 0;
+
+        filas.forEach(function (fila) {
+            if (enVenta(fila)) { return; }
+            var coincide = q && normalizar(fila.dataset.nombre).indexOf(q) !== -1;
+            if (coincide) {
+                coincidencias++;
+                if (mostrados < LIMITE) { mostrados++; fila.style.display = ""; return; }
+            }
+            fila.style.display = "none";
+        });
+
+        cajaResultados.style.display = mostrados > 0 ? "" : "none";
+        pista.style.display = q ? "none" : "";
+        if (!q) {
+            avisoLista.textContent = "";
+        } else if (coincidencias === 0) {
+            avisoLista.textContent = "No hay productos con «" + buscador.value.trim() + "».";
+        } else if (coincidencias > mostrados) {
+            avisoLista.textContent = "Mostrando " + mostrados + " de " + coincidencias + ". Escribe más para afinar.";
+        } else {
+            avisoLista.textContent = "";
+        }
+    }
+
+    // ---- Totales y pago ----
+
+    function calcular() {
+        var total = 0, piezas = 0, hayPrecioMalo = false;
+        filas.forEach(function (fila) {
+            var cant = cantidadDe(fila);
+            var campoPrecio = fila.querySelector(".campo-precio");
+            var precio = aCentavos(campoPrecio.value);
+            var malo = cant > 0 && isNaN(precio);
+            campoPrecio.classList.toggle("is-invalid", malo);
+            if (malo) { hayPrecioMalo = true; }
+            var sub = (cant > 0 && !isNaN(precio)) ? precio * cant : 0;
+            fila.querySelector(".subtotal").textContent = dinero(sub);
+            total += sub;
+            piezas += cant;
+        });
+        totalEl.textContent = dinero(total);
+        piezasEl.textContent = piezas + (piezas === 1 ? " pieza" : " piezas");
+
+        var hay = venta.children.length > 0;
+        cajaVenta.style.display = hay ? "" : "none";
+        ventaVacia.style.display = hay ? "none" : "";
+
+        var m = metodoActual();
+        bloqueEfectivo.style.display = (m === "efectivo") ? "" : "none";
+        bloqueTransf.style.display = (m === "transferencia") ? "" : "none";
+
+        var puede = total > 0 && !hayPrecioMalo;
+        cambioEl.textContent = "";
+        if (m === "efectivo") {
+            if (recibido.value.trim() !== "") {
+                var monto = aCentavos(recibido.value);
+                if (isNaN(monto)) { puede = false; cambioEl.textContent = "Monto no válido."; }
+                else if (monto < total) { puede = false; cambioEl.textContent = "Faltan " + dinero(total - monto) + "."; }
+                else { cambioEl.textContent = "Cambio: " + dinero(monto - total); }
+            }
+        } else {
+            puede = puede && confirmada.checked;
+        }
+        boton.disabled = !puede;
+    }
+
+    function refrescar() {
+        calcular();
+        filtrar();
+    }
+
+    // ---- Eventos de cada fila ----
+
+    filas.forEach(function (fila) {
+        fila.querySelector(".btn-agregar").addEventListener("click", function () {
+            agregarFila(fila);
+            buscador.value = "";
+            filtrar();
+            buscador.focus();
+        });
+        fila.querySelector(".btn-mas").addEventListener("click", function () {
+            agregarFila(fila);
+        });
+        fila.querySelector(".btn-menos").addEventListener("click", function () {
+            setCantidad(fila, cantidadDe(fila) - 1);
+        });
+        fila.querySelector(".btn-quitar").addEventListener("click", function () {
+            setCantidad(fila, 0);
+        });
+        campoCant(fila).addEventListener("input", calcular);
+        campoCant(fila).addEventListener("change", function () {
+            setCantidad(fila, cantidadDe(fila));
+        });
+        fila.querySelector(".campo-precio").addEventListener("input", calcular);
+    });
+
+    // ---- Campo de escanear / buscar ----
+
+    buscador.addEventListener("input", function () { filtrar(); });
+
+    buscador.addEventListener("keydown", function (e) {
+        if (e.key !== "Enter") { return; }
+        e.preventDefault();
+        var texto = buscador.value.trim();
+        if (!texto) { return; }
+
+        // 1) Código exacto (lector de barras)
+        var porLector = porCodigo[texto.toUpperCase()];
+        if (porLector) {
+            agregarFila(porLector);
+            buscador.value = "";
+            filtrar();
+            return;
+        }
+
+        // 2) Un solo resultado de la búsqueda
+        var visibles = filas.filter(function (f) { return !enVenta(f) && f.style.display !== "none"; });
+        if (visibles.length === 1) {
+            agregarFila(visibles[0]);
+            buscador.value = "";
+            filtrar();
+        } else if (visibles.length === 0) {
+            avisar("No encontramos «" + texto + "» entre los productos con stock.", "danger");
+            pitido(false);
+        } else {
+            avisar("Hay varios resultados: elige uno de la lista.", "secondary");
+        }
+    });
+
+    // Un Enter (por ejemplo, del lector) nunca envía la venta: solo se cobra con el botón.
+    form.addEventListener("keydown", function (e) {
+        if (e.key === "Enter" && e.target.tagName === "INPUT") { e.preventDefault(); }
+    });
+
+    // Si el cursor no está en ningún campo, el escaneo cae en el buscador.
+    document.addEventListener("keydown", function (e) {
+        var t = e.target;
+        var enCampo = t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT";
+        if (!enCampo && !e.ctrlKey && !e.metaKey && !e.altKey && e.key.length === 1) {
+            buscador.focus();
+        }
+    });
+
+    recibido.addEventListener("input", calcular);
+    confirmada.addEventListener("change", calcular);
+    metodos.forEach(function (m) { m.addEventListener("change", calcular); });
+
+    refrescar();
+    buscador.focus();
+})();
+</script>
+{% endblock %}

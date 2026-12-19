@@ -1,0 +1,109 @@
+{% extends "tienda/panel_base.html" %}
+
+{% block titulo %}Productos{% endblock %}
+
+{% block panel %}
+<div class="d-flex justify-content-between align-items-start mb-3 gap-2 flex-wrap">
+    <form method="get" id="filtros" class="d-flex gap-2 flex-wrap" autocomplete="off">
+        <input type="search" name="q" value="{{ busqueda }}" class="form-control"
+               placeholder="Buscar: dragon ball, pikachu…" style="min-width: 240px;">
+
+        <select name="tipo" class="form-select" style="width: auto;"
+                onchange="this.form.linea.value=''; this.form.submit()">
+            <option value="">Todos los tipos</option>
+            {% for t in tipos %}
+                <option value="{{ t.pk }}" {% if tipo_sel == t.pk %}selected{% endif %}>{{ t.nombre }}</option>
+            {% endfor %}
+        </select>
+
+        <input type="text" name="franquicia" value="{{ franquicia_sel }}" class="form-control"
+               list="lista-franquicias-filtro" placeholder="Franquicia (ej. Pokémon)"
+               style="width: 200px;"
+               onchange="this.form.linea.value=''; this.form.submit()">
+        <datalist id="lista-franquicias-filtro">
+            {% for nombre in franquicias %}<option value="{{ nombre }}"></option>{% endfor %}
+        </datalist>
+
+        <select name="linea" class="form-select" style="width: auto;" onchange="this.form.submit()">
+            <option value="">Todas las líneas</option>
+            {% for l in lineas %}
+                <option value="{{ l.pk }}" {% if linea_sel == l.pk %}selected{% endif %}>{{ l.nombre }}</option>
+            {% endfor %}
+        </select>
+
+        <button class="btn btn-outline-dark" type="submit">Buscar</button>
+        {% if busqueda or tipo_sel or franquicia_sel or linea_sel %}
+            <a href="{% url 'panel_productos' %}" class="btn btn-link text-secondary">Limpiar</a>
+        {% endif %}
+    </form>
+
+    <div class="d-flex gap-2">
+        <a href="{% url 'panel_entrada_stock' %}" class="btn btn-success">
+            <i class="bi bi-box-arrow-in-down"></i> Agregar stock
+        </a>
+        <a href="{% url 'panel_producto_nuevo' %}" class="btn btn-dark">+ Agregar producto</a>
+    </div>
+</div>
+
+{% if busqueda or tipo_sel or franquicia_sel or linea_sel %}
+    <p class="text-muted small mb-2">{{ productos|length }} resultado{{ productos|length|pluralize }}</p>
+{% endif %}
+
+<table class="table align-middle">
+    <thead>
+        <tr><th></th><th>Nombre</th><th>Franquicia</th><th>Tipo</th><th>Línea</th><th>Precio</th><th>Stock</th><th>Estado</th><th></th></tr>
+    </thead>
+    <tbody>
+        {% for producto in productos %}
+        <tr>
+            <td>{% if producto.imagen %}<img src="{{ producto.imagen.url }}" alt="" height="40">{% endif %}</td>
+            <td>{{ producto.nombre }}</td>
+            <td>{{ producto.franquicia|default_if_none:"—" }}</td>
+            <td>{{ producto.tipo|default_if_none:"—" }}</td>
+            <td>{{ producto.linea|default_if_none:"—" }}</td>
+            <td class="text-nowrap">
+                {% if producto.en_oferta %}
+                    <s class="text-muted">${{ producto.precio }}</s>
+                    <strong class="text-danger">${{ producto.precio_final }}</strong>
+                {% else %}
+                    ${{ producto.precio }}
+                    {% if producto.precio_oferta %}<span class="badge bg-secondary" title="La oferta ya venció">oferta inactiva</span>{% endif %}
+                {% endif %}
+            </td>
+            <td>
+                {% if producto.stock <= 1 %}
+                    <span class="badge bg-danger">{{ producto.stock }}</span>
+                {% else %}
+                    {{ producto.stock }}
+                {% endif %}
+            </td>
+            <td>
+                {% if producto.activo %}<span class="badge bg-success">Visible</span>
+                {% else %}<span class="badge bg-secondary">Oculto</span>{% endif %}
+            </td>
+            <td class="text-end text-nowrap">
+                <a href="{% url 'panel_entrada_stock' %}?producto={{ producto.pk }}" class="btn btn-sm btn-outline-success" title="Sumar piezas a este producto">+ Stock</a>
+                <a href="{% url 'panel_producto_editar' producto.pk %}" class="btn btn-sm btn-outline-dark">Editar</a>
+                <a href="{% url 'panel_etiquetas' %}?producto={{ producto.pk }}&copias={{ producto.stock }}" class="btn btn-sm btn-outline-secondary">Etiquetas</a>
+                <form method="post" action="{% url 'panel_producto_activar' producto.pk %}" class="d-inline">
+                    {% csrf_token %}
+                    <button type="submit" class="btn btn-sm btn-outline-secondary">
+                        {% if producto.activo %}Ocultar{% else %}Mostrar{% endif %}
+                    </button>
+                </form>
+                <form method="post" action="{% url 'panel_producto_borrar' producto.pk %}" class="d-inline"
+                      onsubmit="return confirm('¿Eliminar «{{ producto.nombre|escapejs }}» para siempre? {% if producto.n_pedidos %}Aparece en {{ producto.n_pedidos }} pedido(s); esos pedidos conservan su historial. {% endif %}Si solo quieres quitarlo de la tienda, usa Ocultar.');">
+                    {% csrf_token %}
+                    <button type="submit" class="btn btn-sm btn-outline-danger">Eliminar</button>
+                </form>
+            </td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="9">
+            {% if busqueda or tipo_sel or franquicia_sel or linea_sel %}No hay productos que coincidan con la búsqueda.
+            {% else %}Aún no hay productos.{% endif %}
+        </td></tr>
+        {% endfor %}
+    </tbody>
+</table>
+{% endblock %}
