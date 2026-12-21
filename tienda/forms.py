@@ -9,7 +9,7 @@ from django.db import transaction
 from .models import (
     Banner, Categoria, Condicion, Direccion, Franquicia, Linea, Pedido,
     Producto, ProductoImagen, TipoProducto, armar_direccion, clave_normalizada,
-    Cotizacion, Noticia, Nosotros, FotoNosotros,CodigoPromo,ConfigTienda
+    Cotizacion, Noticia, Nosotros, FotoNosotros,CodigoPromo,ConfigTienda,CategoriaInicio
 )
 
 MAX_FOTOS_POR_VEZ = 8
@@ -223,21 +223,26 @@ class ProductoForm(forms.ModelForm):
     )
 
     field_order = [
-        "franquicia_texto", "tipo_texto", "linea_texto", "presentacion", "condicion",
+        "franquicia_texto", "tipo_texto", "linea_texto", "presentacion", "idioma", "condicion",
         "detalle_condicion", "nombre", "descripcion", "precio", "precio_oferta",
-        "oferta_hasta", "stock", "codigo_barras", "imagen", "imagenes_extra", "activo",
+        "oferta_hasta", "stock", "codigo_barras", "imagen", "imagenes_extra",
+        "es_preventa", "fecha_llegada", "porcentaje_anticipo", "activo",
     ]
 
     class Meta:
         model = Producto
         fields = [
-            "nombre", "descripcion", "presentacion", "precio", "precio_oferta",
+            "nombre", "descripcion", "presentacion", "idioma", "precio", "precio_oferta",
             "oferta_hasta", "stock", "codigo_barras", "imagen", "detalle_condicion",
-            "activo",
+            "es_preventa", "fecha_llegada", "porcentaje_anticipo", "activo",
         ]
         labels = {
             "imagen": "Foto principal",
             "presentacion": "Presentación (solo TCG)",
+            "idioma": "Idioma (solo TCG)",
+            "es_preventa": "Es preventa",
+            "fecha_llegada": "Llegada estimada",
+            "porcentaje_anticipo": "Anticipo (%)",
             "detalle_condicion": "Detalle del estado",
             "precio": "Precio normal",
             "precio_oferta": "Precio de oferta",
@@ -247,6 +252,9 @@ class ProductoForm(forms.ModelForm):
         help_texts = {
             "precio_oferta": "Opcional. Debe ser menor al precio normal.",
             "oferta_hasta": "Opcional. Ese día todavía cuenta. Vacío = sin fecha de término.",
+            "es_preventa": "El cliente paga hoy el anticipo y el resto cuando llegue.",
+            "fecha_llegada": "Solo para preventas. Se muestra al cliente.",
+            "porcentaje_anticipo": "Solo para preventas. Lo que paga hoy el cliente.",
             "codigo_barras": (
                 "Escanea el código de la caja con el lector. "
                 "Si lo dejas vacío, se genera uno interno."
@@ -261,6 +269,7 @@ class ProductoForm(forms.ModelForm):
                 "placeholder": "Opcional. Por ejemplo: PSA 10, sin caja, esquina marcada",
             }),
             "oferta_hasta": forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
+            "fecha_llegada": forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
             "codigo_barras": forms.TextInput(attrs={
                 "autocomplete": "off",
                 "placeholder": "Escanea o escribe el código",
@@ -316,11 +325,19 @@ class ProductoForm(forms.ModelForm):
         if condicion and clave_normalizada(condicion.tipo.nombre) != clave_normalizada(tipo_texto):
             self.add_error("condicion", "Ese estado no corresponde al tipo elegido.")
 
-        # Presentación solo para TCG
+        # Presentación e idioma solo para TCG
         presentacion = datos.get("presentacion")
         es_tcg = clave_normalizada(tipo_texto) == clave_normalizada("TCG")
         if presentacion and not es_tcg:
             self.add_error("presentacion", "La presentación solo aplica a productos TCG.")
+        if datos.get("idioma") and not es_tcg:
+            self.add_error("idioma", "El idioma solo aplica a productos TCG.")
+
+        # Preventa
+        if datos.get("es_preventa"):
+            pct = datos.get("porcentaje_anticipo")
+            if not pct or not 1 <= pct <= 100:
+                self.add_error("porcentaje_anticipo", "Escribe un porcentaje entre 1 y 100.")
 
         if condicion:
             cond = clave_normalizada(condicion.nombre)
@@ -553,22 +570,23 @@ class RegistroForm(UserCreationForm):
         return email
 
 class CodigoPromoForm(forms.ModelForm):
-        class Meta:
-            model = CodigoPromo
-            fields = ["codigo", "tipo", "valor", "minimo_compra", "usos_maximos", "inicia", "vence", "activo"]
-            widgets = {
-                "inicia": forms.DateTimeInput(attrs={"type": "datetime-local"}, format="%Y-%m-%dT%H:%M"),
-                "vence": forms.DateTimeInput(attrs={"type": "datetime-local"}, format="%Y-%m-%dT%H:%M"),
-            }
+    class Meta:
+        model = CodigoPromo
+        fields = ["codigo", "tipo", "valor", "minimo_compra", "usos_maximos", "inicia", "vence", "activo"]
+        widgets = {
+            "inicia": forms.DateTimeInput(attrs={"type": "datetime-local"}, format="%Y-%m-%dT%H:%M"),
+            "vence": forms.DateTimeInput(attrs={"type": "datetime-local"}, format="%Y-%m-%dT%H:%M"),
+        }
 
-        def __init__(self, *args, **kwargs):
-            super().__init__(*args, **kwargs)
-            for f in ("inicia", "vence"):
-                self.fields[f].input_formats = ["%Y-%m-%dT%H:%M"]
-            _estilizar(self.fields)
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        for f in ("inicia", "vence"):
+            self.fields[f].input_formats = ["%Y-%m-%dT%H:%M"]
+        _estilizar(self.fields)
 
-        def clean_codigo(self):
-            return self.cleaned_data["codigo"].strip().upper().replace(" ", "")
+    def clean_codigo(self):
+        return self.cleaned_data["codigo"].strip().upper().replace(" ", "")
+
 
 class ConfigTiendaForm(forms.ModelForm):
     class Meta:
@@ -576,16 +594,18 @@ class ConfigTiendaForm(forms.ModelForm):
         fields = [
             "nombre", "eslogan", "logo", "favicon", "color_principal", "color_acento",
             "correo", "telefono", "whatsapp", "instagram", "facebook", "tiktok", "direccion",
+            "color_encabezado",
         ]
         widgets = {
             "color_principal": forms.TextInput(attrs={"type": "color"}),
             "color_acento": forms.TextInput(attrs={"type": "color"}),
+            "color_encabezado": forms.TextInput(attrs={"type": "color"}),
         }
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         _estilizar(self.fields)
-        for nombre in ("color_principal", "color_acento"):
+        for nombre in ("color_encabezado", "color_principal", "color_acento"):
             self.fields[nombre].widget.attrs["class"] = "form-control form-control-color"
 
     def clean_whatsapp(self):
@@ -596,3 +616,33 @@ class ConfigTiendaForm(forms.ModelForm):
 
     def clean_color_acento(self):
         return self.cleaned_data["color_acento"].lower()
+
+    def clean_color_encabezado(self):
+        return self.cleaned_data["color_encabezado"].lower()
+
+
+class CategoriaInicioForm(forms.ModelForm):
+    class Meta:
+        model = CategoriaInicio
+        fields = ["nombre", "imagen", "tipo", "linea", "franquicia", "enlace", "orden", "activo"]
+        labels = {
+            "tipo": "Lleva a este tipo",
+            "linea": "o a esta línea",
+            "franquicia": "o a esta franquicia",
+            "enlace": "o a un enlace manual (opcional)",
+        }
+        help_texts = {
+            "imagen": "Foto horizontal, de unos 800 x 500 px.",
+            "orden": "1 sale primero, luego 2, 3…",
+            "enlace": "Solo si quieres mandar a otra página. Déjalo vacío para usar tipo, línea o franquicia.",
+        }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        for nombre, campo in self.fields.items():
+            if nombre == "activo":
+                campo.widget.attrs["class"] = "form-check-input"
+            elif isinstance(campo.widget, forms.Select):
+                campo.widget.attrs["class"] = "form-select"
+            else:
+                campo.widget.attrs["class"] = "form-control"

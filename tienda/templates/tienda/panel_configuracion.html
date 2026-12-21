@@ -1,0 +1,134 @@
+{% extends "tienda/panel_base.html" %}
+{% block titulo %}Configuración{% endblock %}
+{% block panel %}
+<h4 class="mb-1"><i class="bi bi-gear"></i> Configuración de la tienda</h4>
+<p class="text-muted">Aquí cambias el nombre, el logo, los colores y los datos de contacto. Los cambios se ven en toda la página al guardar.</p>
+
+<form method="post" enctype="multipart/form-data" class="row g-4">
+    {% csrf_token %}
+    {% if form.non_field_errors %}<div class="col-12"><div class="alert alert-danger mb-0">{{ form.non_field_errors }}</div></div>{% endif %}
+
+    <div class="col-lg-7">
+        <div class="card mb-4">
+            <div class="card-header fw-semibold">Identidad</div>
+            <div class="card-body">
+                <div class="mb-3">
+                    <label class="form-label" for="{{ form.nombre.id_for_label }}">{{ form.nombre.label }}</label>
+                    {{ form.nombre }}
+                    {% for e in form.nombre.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}
+                </div>
+                <div class="mb-3">
+                    <label class="form-label" for="{{ form.eslogan.id_for_label }}">{{ form.eslogan.label }}</label>
+                    {{ form.eslogan }}
+                </div>
+                <div class="mb-3">
+                    <label class="form-label" for="{{ form.logo.id_for_label }}">{{ form.logo.label }}</label>
+                    {{ form.logo }}
+                    {% for e in form.logo.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}
+                </div>
+                <div>
+                    <label class="form-label" for="{{ form.favicon.id_for_label }}">{{ form.favicon.label }}</label>
+                    {{ form.favicon }}
+                    <div class="form-text">{{ form.favicon.help_text }}</div>
+                    {% for e in form.favicon.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}
+                </div>
+            </div>
+        </div>
+
+        <div class="card mb-4">
+            <div class="card-header fw-semibold">Colores</div>
+            <div class="card-body">
+                <div class="row g-3">
+                    <div class="col-sm-4">
+                        <label class="form-label" for="{{ form.color_encabezado.id_for_label }}">{{ form.color_encabezado.label }}</label>
+                        {{ form.color_encabezado }}
+                        <div class="form-text">{{ form.color_encabezado.help_text }}</div>
+                        {% for e in form.color_encabezado.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}
+                    </div>
+                    <div class="col-sm-4">
+                        <label class="form-label" for="{{ form.color_principal.id_for_label }}">{{ form.color_principal.label }}</label>
+                        {{ form.color_principal }}
+                        <div class="form-text">{{ form.color_principal.help_text }}</div>
+                        {% for e in form.color_principal.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}
+                    </div>
+                    <div class="col-sm-4">
+                        <label class="form-label" for="{{ form.color_acento.id_for_label }}">{{ form.color_acento.label }}</label>
+                        {{ form.color_acento }}
+                        <div class="form-text">{{ form.color_acento.help_text }}</div>
+                        {% for e in form.color_acento.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}
+                    </div>
+                </div>
+                <button type="button" class="btn btn-sm btn-link px-0 mt-2" id="restaurar-colores">Volver a los colores originales</button>
+
+                <div class="mt-3 rounded overflow-hidden border">
+                    <div id="prev-barra" class="px-3 py-2 d-flex justify-content-between align-items-center">
+                        <strong id="prev-nombre">{{ config_tienda.nombre }}</strong>
+                        <span class="small">Vista previa</span>
+                    </div>
+                    <div class="p-3 bg-white">
+                        <button type="button" id="prev-btn1" class="btn btn-sm me-1">Botón principal</button>
+                        <button type="button" id="prev-btn2" class="btn btn-sm me-1">Botón de acento</button>
+                        <a href="#" id="prev-link" onclick="return false">Un enlace</a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-5">
+        <div class="card mb-4">
+            <div class="card-header fw-semibold">Contacto y redes</div>
+            <div class="card-body">
+                {% for campo in form %}
+                    {% if campo.name == "correo" or campo.name == "telefono" or campo.name == "whatsapp" or campo.name == "instagram" or campo.name == "facebook" or campo.name == "tiktok" or campo.name == "direccion" %}
+                    <div class="mb-3">
+                        <label class="form-label" for="{{ campo.id_for_label }}">{{ campo.label }}</label>
+                        {{ campo }}
+                        {% for e in campo.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}
+                    </div>
+                    {% endif %}
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+
+    <div class="col-12">
+        <button class="btn btn-dark">Guardar</button>
+    </div>
+</form>
+
+<script>
+(function () {
+    const encabezado = document.getElementById("id_color_encabezado");
+    const principal = document.getElementById("id_color_principal");
+    const acento = document.getElementById("id_color_acento");
+    const nombre = document.getElementById("id_nombre");
+    if (!encabezado || !principal || !acento) return;
+
+    function contraste(hex) {
+        const n = parseInt(hex.slice(1), 16);
+        const r = n >> 16, g = (n >> 8) & 255, b = n & 255;
+        return (0.299 * r + 0.587 * g + 0.114 * b) > 160 ? "#000" : "#fff";
+    }
+    function pintar() {
+        const h = encabezado.value, p = principal.value, a = acento.value;
+        const barra = document.getElementById("prev-barra");
+        barra.style.background = h; barra.style.color = "#fff";
+        const b1 = document.getElementById("prev-btn1");
+        b1.style.background = p; b1.style.borderColor = p; b1.style.color = contraste(p);
+        const b2 = document.getElementById("prev-btn2");
+        b2.style.background = a; b2.style.borderColor = a; b2.style.color = contraste(a);
+        document.getElementById("prev-link").style.color = a;
+        document.getElementById("prev-nombre").textContent = nombre.value || "Mi tienda";
+    }
+    encabezado.addEventListener("input", pintar);
+    principal.addEventListener("input", pintar);
+    acento.addEventListener("input", pintar);
+    nombre.addEventListener("input", pintar);
+    document.getElementById("restaurar-colores").addEventListener("click", function () {
+        encabezado.value = "#808080"; principal.value = "#212529"; acento.value = "#0d6efd"; pintar();
+    });
+    pintar();
+})();
+</script>
+{% endblock %}

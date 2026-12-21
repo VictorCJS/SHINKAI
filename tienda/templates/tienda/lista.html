@@ -4,7 +4,7 @@
 {% block menu_movil %}
 <div class="accordion accordion-flush" id="acordeon-cat">
     <div class="accordion-item">
-        <a class="d-block px-3 py-3 text-decoration-none text-dark" href="{% url 'lista_productos' %}">Todo el catálogo</a>
+        <a class="d-block px-3 py-3 text-decoration-none text-dark" href="{% url 'lista_productos' %}?todo=1">Todo el catálogo</a>
     </div>
     {% for t in menu %}
     {% if t.hay_submenu %}
@@ -86,7 +86,10 @@
         <nav class="menu-categorias" aria-label="Categorías">
             <div class="titulo">Categorías</div>
             <div class="item-menu">
-                <a class="enlace {% if es_inicio %}activo{% endif %}" href="{% url 'lista_productos' %}">Todo el catálogo</a>
+                <a class="enlace {% if request.GET.todo %}activo{% endif %}" href="{% url 'lista_productos' %}?todo=1">Todo el catálogo</a>
+            </div>
+            <div class="item-menu">
+                <a class="enlace {% if request.GET.preventa %}activo{% endif %}" href="{% url 'lista_productos' %}?preventa=1">Preventas</a>
             </div>
             {% for t in menu %}
             <div class="item-menu">
@@ -122,56 +125,7 @@
 
     <section class="col-lg-9 col-xl-10">
 
-        <!-- 1. Banners -->
-        {% if banners %}
-        <div id="carruselBanners" class="carousel slide mb-4" data-bs-ride="carousel">
-            {% if banners|length > 1 %}
-            <div class="carousel-indicators">
-                {% for banner in banners %}
-                <button type="button" data-bs-target="#carruselBanners" data-bs-slide-to="{{ forloop.counter0 }}"
-                        {% if forloop.first %}class="active" aria-current="true"{% endif %}
-                        aria-label="Banner {{ forloop.counter }}"></button>
-                {% endfor %}
-            </div>
-            {% endif %}
-            <div class="carousel-inner rounded overflow-hidden">
-                {% for banner in banners %}
-                <div class="carousel-item {% if forloop.first %}active{% endif %}" data-bs-interval="5000">
-                    {% if banner.enlace %}<a href="{{ banner.enlace }}">{% endif %}
-                    <img src="{{ banner.imagen.url }}" class="d-block w-100 banner-img"
-                         alt="{{ banner.titulo|default:'Banner' }}">
-                    {% if banner.enlace %}</a>{% endif %}
-                    {% if banner.titulo or banner.subtitulo %}
-                    <div class="carousel-caption d-none d-md-block" style="background: rgba(0,0,0,.45); border-radius: .5rem;">
-                        <h4>{{ banner.titulo }}</h4>
-                        <p class="mb-0">{{ banner.subtitulo }}</p>
-                    </div>
-                    {% endif %}
-                </div>
-                {% endfor %}
-            </div>
-            {% if banners|length > 1 %}
-            <button class="carousel-control-prev" type="button" data-bs-target="#carruselBanners" data-bs-slide="prev">
-                <span class="carousel-control-prev-icon" aria-hidden="true"></span>
-                <span class="visually-hidden">Anterior</span>
-            </button>
-            <button class="carousel-control-next" type="button" data-bs-target="#carruselBanners" data-bs-slide="next">
-                <span class="carousel-control-next-icon" aria-hidden="true"></span>
-                <span class="visually-hidden">Siguiente</span>
-            </button>
-            {% endif %}
-        </div>
-        {% endif %}
-
-        <!-- 2. Te puede interesar (solo aparece si ya viste productos) -->
-        {% include "tienda/_bloque_productos.html" with productos=sugeridos titulo="Te puede interesar" %}
-
-        <!-- 3. Nuevos lanzamientos -->
-        {% if nuevos %}
-        {% include "tienda/_bloque_productos.html" with productos=nuevos titulo="Nuevos lanzamientos" fecha_nota=nuevos.0.creado|date:"d/m/Y" %}
-        {% endif %}
-
-        <!-- 4. Catálogo -->
+        <!-- Catálogo (la portada con banners y novedades está en inicio.html) -->
         <h4 class="mb-3">{{ titulo_lista }} <span class="text-muted fs-6">({{ pagina.paginator.count }})</span></h4>
 
         <div class="row row-cols-2 row-cols-md-3 row-cols-xl-4 g-3">
@@ -187,7 +141,9 @@
                         {% if producto.condicion %}
                             <span class="badge text-bg-dark position-absolute top-0 start-0 m-2">{{ producto.condicion.nombre }}</span>
                         {% endif %}
-                        {% if producto.es_nuevo %}
+                        {% if producto.es_preventa %}
+                            <span class="badge text-bg-info position-absolute bottom-0 start-0 m-2">Preventa</span>
+                        {% elif producto.es_nuevo %}
                             <span class="badge text-bg-danger position-absolute top-0 end-0 m-2">Nuevo</span>
                         {% endif %}
                     </a>

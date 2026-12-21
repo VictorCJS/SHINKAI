@@ -75,7 +75,18 @@
                 <span>Total</span>
                 <span>${{ total_final }}</span>
             </li>
+            {% if es_preventa_carrito %}
+            <li class="list-group-item d-flex justify-content-between fw-bold text-primary">
+                <span>Pagas hoy ({{ pct_anticipo }}% de anticipo)</span>
+                <span>${{ anticipo_hoy }}</span>
+            </li>
+            {% endif %}
         </ul>
+        {% if es_preventa_carrito %}
+        <div class="alert alert-info small">
+            <strong>Es una preventa.</strong> Hoy pagas solo el anticipo para apartarla. El resto se paga cuando llegue y te avisemos.
+        </div>
+        {% endif %}
     </div>
 </div>
 

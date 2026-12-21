@@ -1,0 +1,34 @@
+{% extends "tienda/panel_base.html" %}
+{% block titulo %}{% if categoria %}Editar categoría{% else %}Nueva categoría{% endif %}{% endblock %}
+
+{% block panel %}
+<h4 class="mb-3">{% if categoria %}Editar categoría{% else %}Nueva categoría de portada{% endif %}</h4>
+
+<form method="post" enctype="multipart/form-data" class="card card-body" style="max-width: 720px;">
+    {% csrf_token %}
+    {% if form.non_field_errors %}<div class="alert alert-danger">{{ form.non_field_errors }}</div>{% endif %}
+
+    {% for campo in form.visible_fields %}
+    <div class="mb-3">
+        {% if campo.name == "activo" %}
+            <div class="form-check">{{ campo }} <label class="form-check-label" for="{{ campo.id_for_label }}">{{ campo.label }}</label></div>
+        {% else %}
+            <label class="form-label" for="{{ campo.id_for_label }}">{{ campo.label }}</label>
+            {{ campo }}
+        {% endif %}
+        {% if campo.help_text %}<div class="form-text">{{ campo.help_text }}</div>{% endif %}
+        {% for e in campo.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}
+    </div>
+    {% endfor %}
+
+    {% if categoria and categoria.imagen %}
+    <div class="mb-3"><div class="small text-muted mb-1">Imagen actual</div>
+        <img src="{{ categoria.imagen.url }}" alt="" class="rounded border" style="max-width: 260px;"></div>
+    {% endif %}
+
+    <div class="d-flex gap-2">
+        <button class="btn btn-dark">Guardar</button>
+        <a href="{% url 'panel_portada' %}" class="btn btn-outline-secondary">Cancelar</a>
+    </div>
+</form>
+{% endblock %}

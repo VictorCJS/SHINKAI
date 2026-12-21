@@ -75,4 +75,15 @@ path("carrito/promo/", views.aplicar_promo, name="aplicar_promo"),
 path("carrito/promo/quitar/", views.quitar_promo, name="quitar_promo"),
 path("administrar/clientes/", views.panel_clientes, name="panel_clientes"),
 path("administrar/clientes.csv", views.panel_clientes_csv, name="panel_clientes_csv"),
+path("administrar/configuracion/", views.panel_configuracion, name="panel_configuracion"),
+    path("administrar/promos/validar/", views.panel_promo_validar, name="panel_promo_validar"),
+
+    path("administrar/portada/", views.panel_portada, name="panel_portada"),
+    path("administrar/portada/nueva/", views.panel_portada_form, name="panel_portada_nueva"),
+    path("administrar/portada/<int:pk>/editar/", views.panel_portada_form, name="panel_portada_editar"),
+    path("administrar/portada/<int:pk>/activar/", views.panel_portada_activar, name="panel_portada_activar"),
+    path("administrar/portada/<int:pk>/borrar/", views.panel_portada_borrar, name="panel_portada_borrar"),
+
+    path("administrar/preventas/", views.panel_preventas, name="panel_preventas"),
+    path("administrar/preventas/<int:pk>/llego/", views.panel_preventa_llego, name="panel_preventa_llego"),
 ]

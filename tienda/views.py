@@ -7,7 +7,7 @@ import uuid
 import logging
 logger = logging.getLogger(__name__)
 from datetime import date, timedelta
-from decimal import Decimal, InvalidOperation
+from decimal import Decimal, InvalidOperation, ROUND_UP
 from functools import wraps
 from urllib import error as urlerror, request as urlrequest
 from urllib.parse import urlencode
@@ -25,7 +25,7 @@ from django.views.decorators.http import require_POST
 from django.core.paginator import Paginator
 from django.db import transaction
 from django.db.models import Count, ProtectedError, Q, Sum
-from django.http import Http404, HttpResponse
+from django.http import Http404, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
@@ -35,11 +35,11 @@ from django.core.mail import EmailMessage
 
 from .forms import (
     BannerForm, CategoriaForm, CondicionForm, CondicionNombreForm, DireccionForm,
-    FranquiciaForm, LineaForm, PedidoForm, ProductoForm, TipoForm,CotizacionForm,NoticiaForm,NosotrosForm,FotoNosotrosForm,RegistroForm,CodigoPromoForm
+    FranquiciaForm, LineaForm, PedidoForm, ProductoForm, TipoForm,CotizacionForm,NoticiaForm,NosotrosForm,FotoNosotrosForm,RegistroForm,CodigoPromoForm,ConfigTiendaForm,CategoriaInicioForm
 )
 from .models import (
     Banner, Categoria, Condicion, Direccion, Franquicia, Linea, Pedido,
-    PedidoItem, Producto, TipoProducto, registrar_venta_fisica,Cotizacion,Noticia,Nosotros,FotoNosotros,ProductoVisto,CodigoPromo,comision_mercadopago
+    PedidoItem, Producto, TipoProducto, registrar_venta_fisica,Cotizacion,Noticia,Nosotros,FotoNosotros,ProductoVisto,CodigoPromo,comision_mercadopago,ConfigTienda,CategoriaInicio
 )
 
 
@@ -221,18 +221,27 @@ def lista_productos(request):
         })
 
     # --- Portada: banners y nuevos lanzamientos solo sin filtros ni búsqueda ---
-    es_inicio = not (tipo_actual or franquicia_actual or linea_actual or busqueda)
+    ver_todo = bool(request.GET.get("todo"))
+    solo_preventa = bool(request.GET.get("preventa"))
+    if solo_preventa:
+        productos = productos.filter(es_preventa=True)
+    es_inicio = not (tipo_actual or franquicia_actual or linea_actual or busqueda or ver_todo or solo_preventa)
     limite_nuevo = timezone.now() - timedelta(days=14)
     banners = []
     nuevos = []
+    preventas = []
     if es_inicio:
         banners = Banner.objects.filter(activo=True)
-        nuevos = list(productos[:10])
-        for p in nuevos:
+        # Las preventas van en su propia sección; al llegar pasan solas a "nuevos".
+        nuevos = list(productos.filter(es_preventa=False)[:10])
+        preventas = list(productos.filter(es_preventa=True)[:10])
+        for p in nuevos + preventas:
             p.es_nuevo = p.creado >= limite_nuevo
 
     # --- Título y páginas ---
-    if busqueda:
+    if solo_preventa:
+        titulo_lista = "Preventas"
+    elif busqueda:
         titulo_lista = f"Resultados para «{busqueda}»"
     else:
         partes = [str(x) for x in (tipo_actual, linea_actual, franquicia_actual) if x]
@@ -243,6 +252,8 @@ def lista_productos(request):
         "franquicia": franquicia_actual.pk if franquicia_actual else None,
         "linea": linea_actual.pk if linea_actual else None,
         "q": busqueda,
+        "todo": 1 if ver_todo else None,
+        "preventa": 1 if solo_preventa else None,
     }
     filtros = {k: v for k, v in filtros.items() if v}
     prefijo = ("?" + urlencode(filtros) + "&") if filtros else "?"
@@ -257,7 +268,9 @@ def lista_productos(request):
         vistos = ultimas_vistas(request)
         sugeridos = sugerencias(vistos)
 
-    return render(request, "tienda/lista.html", {
+    plantilla = "tienda/inicio.html" if es_inicio else "tienda/lista.html"
+    return render(request, plantilla, {
+        "categorias_inicio": CategoriaInicio.objects.filter(activo=True) if es_inicio else [],
         "productos": productos_pagina,
         "pagina": pagina,
         "prefijo": prefijo,
@@ -265,6 +278,7 @@ def lista_productos(request):
         "es_inicio": es_inicio,
         "banners": banners,
         "nuevos": nuevos,
+        "preventas": preventas,
         "busqueda": busqueda,
         "titulo_lista": titulo_lista,
         "vistos": vistos,
@@ -388,6 +402,15 @@ def agregar_al_carrito(request, pk):
     producto = get_object_or_404(Producto, pk=pk, activo=True)
     carrito = request.session.get("carrito", {})
     cantidad_actual = carrito.get(str(pk), 0)
+    if carrito:
+        otros = Producto.objects.filter(pk__in=[int(k) for k in carrito.keys() if k != str(pk)])
+        if any(o.es_preventa != producto.es_preventa for o in otros):
+            messages.warning(
+                request,
+                "Las preventas se pagan por separado (anticipo). "
+                "Termina o vacía tu carrito actual para agregar este producto.",
+            )
+            return redirect("ver_carrito")
     if cantidad_actual < producto.stock:
         carrito[str(pk)] = cantidad_actual + 1
         request.session["carrito"] = carrito
@@ -531,6 +554,16 @@ def checkout(request):
                 pedido.total = Decimal(total_real) - descuento
                 pedido.descuento = descuento
                 pedido.codigo_promo = promo.codigo if (promo and descuento > 0) else ""
+                pre = [productos_por_id[i["producto"].pk] for i in items
+                       if productos_por_id[i["producto"].pk].es_preventa]
+                if pre:
+                    if len(pre) != len(items):
+                        messages.error(request, "Las preventas se pagan por separado de los demás productos.")
+                        return redirect("ver_carrito")
+                    pedido.es_preventa = True
+                    pedido.porcentaje_anticipo = max(p.porcentaje_anticipo for p in pre)
+                    fechas = [p.fecha_llegada for p in pre if p.fecha_llegada]
+                    pedido.fecha_llegada = max(fechas) if fechas else None
                 pedido.save()
                 if promo and descuento > 0:
                     CodigoPromo.objects.filter(pk=promo.pk).update(usos=F("usos") + 1)
@@ -574,7 +607,18 @@ def checkout(request):
     else:
         form = PedidoForm(initial=_datos_iniciales(request.user, direcciones) if autenticado else None)
 
+    pre = [i["producto"] for i in items if i["producto"].es_preventa]
+    anticipo_hoy = None
+    pct_anticipo = None
+    if pre:
+        pct_anticipo = max(p.porcentaje_anticipo for p in pre)
+        anticipo_hoy = ((Decimal(total) - descuento_vista) * pct_anticipo / 100).quantize(
+            Decimal("0.01"), rounding=ROUND_UP)
+
     return render(request, "tienda/checkout.html", {
+        "es_preventa_carrito": bool(pre),
+        "anticipo_hoy": anticipo_hoy,
+        "pct_anticipo": pct_anticipo,
         "form": form,
         "items": items,
         "total": total,
@@ -682,7 +726,7 @@ def repetir_pedido(request, pk):
 @require_POST
 def reportar_transferencia(request, pk):
     pedido = pedido_del_cliente(request, pk)
-    if pedido.estado != Pedido.Estado.PENDIENTE:
+    if pedido.estado not in (Pedido.Estado.PENDIENTE, Pedido.Estado.SALDO_PENDIENTE):
         return redirect("pedido_confirmado", pk=pedido.pk)
 
     referencia = " ".join(request.POST.get("referencia", "").split())[:100]
@@ -813,16 +857,16 @@ def sincronizar_pago(order_id):
             and orden.get("status_detail") == "accredited"
             and Decimal(str(orden.get("total_paid_amount") or "0")) >= pedido.base_cobro + pedido.comision
     )
-    if pagada and pedido.estado in ("pendiente", "por_verificar"):
-        pedido.estado = "pagado"
+    if pagada and pedido.estado in ("pendiente", "por_verificar", "saldo_pendiente"):
         pedido.pago_id = str(order_id)
-        pedido.save(update_fields=["estado", "pago_id"])
+        pedido.aplicar_pago(pedido.base_cobro)   # anticipo, saldo o total
+        pedido.save(update_fields=["estado", "monto_pagado", "pago_id"])
     return pedido
 
 
 def pagar_pedido(request, pk):
     pedido = pedido_del_cliente(request, pk)
-    if pedido.estado not in ("pendiente", "por_verificar"):
+    if pedido.estado not in ("pendiente", "por_verificar", "saldo_pendiente"):
         return redirect("pedido_confirmado", pk=pedido.pk)
 
     if not settings.MERCADOPAGO_ACCESS_TOKEN:
@@ -845,7 +889,9 @@ def pagar_pedido(request, pk):
     if pedido.descuento > 0 or pedido.base_cobro != pedido.total:
         # Descuento o anticipo: un solo concepto con el monto ya calculado.
         items_mp = [{
-            "title": f"Pedido #{pedido.pk}" + (f" (código {pedido.codigo_promo})" if pedido.codigo_promo else ""),
+            "title": f"Pedido #{pedido.pk}"
+                     + ((" · anticipo de preventa" if pedido.monto_pagado == 0 else " · saldo de preventa") if pedido.es_preventa else "")
+                     + (f" (código {pedido.codigo_promo})" if pedido.codigo_promo else ""),
             "unit_price": f"{pedido.base_cobro:.2f}",
             "quantity": 1,
         }]
@@ -1112,13 +1158,15 @@ def panel_resolver_transferencia(request, pk):
     if pedido is None:
         messages.warning(request, "Ese pedido ya no está por verificar.")
     elif request.POST.get("accion") == "confirmar":
-        pedido.estado = Pedido.Estado.PAGADO
         pedido.metodo_pago = "transferencia"
-        pedido.save(update_fields=["estado", "metodo_pago"])
+        pedido.aplicar_pago(pedido.base_cobro)   # anticipo, saldo o total
+        pedido.save(update_fields=["estado", "monto_pagado", "metodo_pago"])
         # Si ya conectaste los correos, agrega aquí: correo_pago_confirmado(pedido)
         messages.success(request, f"Pago del pedido #{pedido.pk} confirmado.")
     elif request.POST.get("accion") == "rechazar":
-        pedido.estado = Pedido.Estado.PENDIENTE
+        pedido.estado = (Pedido.Estado.SALDO_PENDIENTE
+                         if pedido.es_preventa and pedido.monto_pagado > 0
+                         else Pedido.Estado.PENDIENTE)
         pedido.referencia_pago = ""
         pedido.save(update_fields=["estado", "referencia_pago"])
         messages.warning(
@@ -1402,6 +1450,25 @@ def panel_etiqueta_borrar(request, clave, pk):
 # ======================================================================
 
 @solo_admin
+def panel_promo_validar(request):
+    """Usada por la pantalla de venta en tienda para probar un código."""
+    codigo = request.GET.get("codigo", "").strip().upper().replace(" ", "")
+    try:
+        subtotal = Decimal(request.GET.get("subtotal", "0"))
+    except InvalidOperation:
+        subtotal = Decimal("0")
+    promo = CodigoPromo.objects.filter(codigo=codigo).first()
+    if not promo:
+        return JsonResponse({"ok": False, "mensaje": "Ese código no existe."})
+    ok, motivo = promo.validar(subtotal)
+    if not ok:
+        return JsonResponse({"ok": False, "mensaje": motivo})
+    d = promo.calcular(subtotal)
+    return JsonResponse({"ok": True, "codigo": promo.codigo, "descuento": str(d),
+                         "mensaje": f"Código aplicado: -${d}"})
+
+
+@solo_admin
 def panel_venta_fisica(request):
     productos = (
         Producto.objects.filter(activo=True, stock__gt=0)
@@ -1440,6 +1507,7 @@ def panel_venta_fisica(request):
                 cliente=cliente,
                 monto_recibido=recibido,
                 referencia=referencia,
+                codigo_promo=request.POST.get("codigo_promo", ""),
             )
         except (ValueError, InvalidOperation):
             messages.error(request, "Revisa las cantidades y los precios.")
@@ -1876,3 +1944,121 @@ def panel_clientes(request):
         "q": q,
         "seccion": "clientes",
     })
+@solo_admin
+def panel_configuracion(request):
+    config = ConfigTienda.cargar()
+    form = ConfigTiendaForm(request.POST or None, request.FILES or None, instance=config)
+    if request.method == "POST" and form.is_valid():
+        form.save()
+        messages.success(request, "Configuración guardada.")
+        return redirect("panel_configuracion")
+    return render(request, "tienda/panel_configuracion.html", {"form": form, "seccion": "configuracion"})
+
+
+# ======================================================================
+# Preventas (anticipo y saldo)
+# ======================================================================
+
+def correo_preventa_llego(pedido):
+    """Avisa al cliente que su preventa llegó y que ya puede pagar el saldo."""
+    if not pedido.email:
+        return
+    enlace = f"{settings.SITE_URL}{reverse('pedido_confirmado', args=[pedido.pk])}"
+    cuerpo = (
+        f"Hola {pedido.nombre},\n\n"
+        f"¡Tu preventa ya llegó! Para enviarla, paga el saldo de ${pedido.base_cobro}.\n"
+        f"Entra aquí para pagar: {enlace}\n\n"
+        f"Código de seguimiento: {pedido.codigo_legible}"
+    )
+    _enviar(EmailMessage(subject="Tu preventa ya llegó: paga el saldo", body=cuerpo, to=[pedido.email]))
+
+
+@solo_admin
+def panel_preventas(request):
+    con_anticipo = PedidoItem.objects.filter(
+        pedido__es_preventa=True, pedido__estado__in=["anticipo_pagado", "saldo_pendiente"]
+    ).values("producto_id")
+    vivos = ["pendiente", "por_verificar", "anticipo_pagado", "saldo_pendiente", "pagado",
+             "enviado", "en_transito", "entregado"]
+    productos = (
+        Producto.objects.filter(Q(es_preventa=True) | Q(pk__in=con_anticipo))
+        .annotate(apartados=Sum(
+            "pedidoitem__cantidad",
+            filter=Q(pedidoitem__pedido__es_preventa=True, pedidoitem__pedido__estado__in=vivos),
+        ))
+        .order_by("-es_preventa", "nombre")
+    )
+    pedidos = (
+        Pedido.objects.filter(es_preventa=True,
+                              estado__in=["anticipo_pagado", "saldo_pendiente", "por_verificar", "pendiente"])
+        .prefetch_related("items").order_by("estado", "-creado")
+    )
+    return render(request, "tienda/panel_preventas.html", {
+        "seccion": "preventas",
+        "productos": productos,
+        "pedidos": pedidos,
+    })
+
+
+@solo_admin
+@require_POST
+def panel_preventa_llego(request, pk):
+    """El producto llegó: deja de ser preventa y se cobra el saldo a quienes dieron anticipo."""
+    producto = get_object_or_404(Producto, pk=pk)
+    producto.es_preventa = False
+    producto.save(update_fields=["es_preventa"])
+    listos = (
+        Pedido.objects.filter(estado=Pedido.Estado.ANTICIPO_PAGADO, items__producto=producto)
+        .exclude(items__producto__es_preventa=True)
+        .distinct()
+    )
+    n = 0
+    for pedido in listos:
+        pedido.estado = Pedido.Estado.SALDO_PENDIENTE
+        pedido.save(update_fields=["estado"])
+        correo_preventa_llego(pedido)
+        n += 1
+    messages.success(request, f"{producto.nombre}: ya no es preventa. Se pidió el saldo a {n} pedido(s).")
+    return redirect("panel_preventas")
+
+
+# ======================================================================
+# Categorías de la portada
+# ======================================================================
+
+@solo_admin
+def panel_portada(request):
+    return render(request, "tienda/panel_portada.html", {
+        "seccion": "portada",
+        "categorias": CategoriaInicio.objects.select_related("tipo", "linea", "franquicia"),
+    })
+
+
+@solo_admin
+def panel_portada_form(request, pk=None):
+    categoria = get_object_or_404(CategoriaInicio, pk=pk) if pk else None
+    form = CategoriaInicioForm(request.POST or None, request.FILES or None, instance=categoria)
+    if request.method == "POST" and form.is_valid():
+        form.save()
+        messages.success(request, "Categoría guardada.")
+        return redirect("panel_portada")
+    return render(request, "tienda/panel_portada_form.html", {
+        "seccion": "portada", "form": form, "categoria": categoria,
+    })
+
+
+@solo_admin
+@require_POST
+def panel_portada_activar(request, pk):
+    c = get_object_or_404(CategoriaInicio, pk=pk)
+    c.activo = not c.activo
+    c.save(update_fields=["activo"])
+    return redirect("panel_portada")
+
+
+@solo_admin
+@require_POST
+def panel_portada_borrar(request, pk):
+    get_object_or_404(CategoriaInicio, pk=pk).delete()
+    messages.success(request, "Categoría eliminada.")
+    return redirect("panel_portada")

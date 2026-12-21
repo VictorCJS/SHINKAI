@@ -1,0 +1,112 @@
+{% extends "tienda/lista.html" %}
+{% comment %}
+Portada de la tienda. Hereda de lista.html solo para conservar el menú móvil (☰).
+Se muestra cuando no hay filtros ni búsqueda ni ?todo=1.
+{% endcomment %}
+
+{% block contenido %}
+<style>
+    .banner-img { width: 100%; height: auto; aspect-ratio: 16 / 5; object-fit: cover; }
+    @media (max-width: 575.98px) { .banner-img { aspect-ratio: 16 / 8; } }
+    .img-producto { width: 100%; aspect-ratio: 1 / 1; object-fit: cover; background: #f8f9fa; }
+
+    .titulo-seccion { text-align: center; margin: 2.2rem 0 1.2rem; }
+    .titulo-seccion .bi { font-size: 1.8rem; color: var(--bs-primary); }
+    .titulo-seccion h2 { font-size: 1.4rem; font-weight: 700; margin: .25rem 0 0; }
+
+    .rejilla-cat { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; max-width: 960px; margin: 0 auto; }
+    @media (max-width: 767.98px) { .rejilla-cat { grid-template-columns: repeat(2, 1fr); gap: .6rem; } }
+    .cat-tile {
+        position: relative; display: block; overflow: hidden; border-radius: .4rem;
+        aspect-ratio: 16 / 10; background: #343a40; text-decoration: none;
+    }
+    .cat-tile img { width: 100%; height: 100%; object-fit: cover; transition: transform .35s ease; }
+    .cat-tile:hover img { transform: scale(1.06); }
+    .cat-tile::after {
+        content: ""; position: absolute; inset: 0;
+        background: linear-gradient(to top, rgba(0,0,0,.65), rgba(0,0,0,0) 55%);
+    }
+    .cat-tile .nombre {
+        position: absolute; left: .7rem; bottom: .5rem; z-index: 1;
+        color: #fff; font-weight: 700; font-size: 1rem; text-shadow: 0 1px 3px rgba(0,0,0,.6);
+    }
+    .cat-tile .sin-imagen {
+        width: 100%; height: 100%;
+        background: linear-gradient(135deg, var(--bs-dark, #212529), #495057);
+    }
+</style>
+
+<div>
+
+    {% if banners %}
+    <div id="carruselBanners" class="carousel slide" data-bs-ride="carousel">
+        {% if banners|length > 1 %}
+        <div class="carousel-indicators">
+            {% for banner in banners %}
+            <button type="button" data-bs-target="#carruselBanners" data-bs-slide-to="{{ forloop.counter0 }}"
+                    {% if forloop.first %}class="active" aria-current="true"{% endif %}
+                    aria-label="Banner {{ forloop.counter }}"></button>
+            {% endfor %}
+        </div>
+        {% endif %}
+        <div class="carousel-inner rounded overflow-hidden">
+            {% for banner in banners %}
+            <div class="carousel-item {% if forloop.first %}active{% endif %}" data-bs-interval="5000">
+                {% if banner.enlace %}<a href="{{ banner.enlace }}">{% endif %}
+                <img src="{{ banner.imagen.url }}" class="d-block w-100 banner-img" alt="{{ banner.titulo|default:'Banner' }}">
+                {% if banner.enlace %}</a>{% endif %}
+                {% if banner.titulo or banner.subtitulo %}
+                <div class="carousel-caption d-none d-md-block" style="background: rgba(0,0,0,.45); border-radius: .5rem;">
+                    <h4>{{ banner.titulo }}</h4>
+                    <p class="mb-0">{{ banner.subtitulo }}</p>
+                </div>
+                {% endif %}
+            </div>
+            {% endfor %}
+        </div>
+        {% if banners|length > 1 %}
+        <button class="carousel-control-prev" type="button" data-bs-target="#carruselBanners" data-bs-slide="prev">
+            <span class="carousel-control-prev-icon" aria-hidden="true"></span><span class="visually-hidden">Anterior</span>
+        </button>
+        <button class="carousel-control-next" type="button" data-bs-target="#carruselBanners" data-bs-slide="next">
+            <span class="carousel-control-next-icon" aria-hidden="true"></span><span class="visually-hidden">Siguiente</span>
+        </button>
+        {% endif %}
+    </div>
+    {% endif %}
+
+    {% if categorias_inicio %}
+    <div class="titulo-seccion">
+        <i class="bi bi-emoji-smile"></i>
+        <h2>Compra por categoría</h2>
+    </div>
+    <div class="rejilla-cat">
+        {% for c in categorias_inicio %}
+        <a class="cat-tile" href="{{ c.url }}">
+            {% if c.imagen %}<img src="{{ c.imagen.url }}" alt="{{ c.nombre }}" loading="lazy">{% else %}<div class="sin-imagen"></div>{% endif %}
+            <span class="nombre">{{ c.nombre }}</span>
+        </a>
+        {% endfor %}
+    </div>
+    {% endif %}
+
+    <div class="text-center mt-3">
+        <a href="{% url 'lista_productos' %}?todo=1" class="btn btn-outline-dark btn-sm">Ver todo el catálogo</a>
+    </div>
+
+    <div class="mt-4">
+        {% if preventas %}
+        {% include "tienda/_bloque_productos.html" with productos=preventas titulo="Preventas" %}
+        <div class="text-end mb-4 mt-n2"><a href="{% url 'lista_productos' %}?preventa=1">Ver todas las preventas →</a></div>
+        {% endif %}
+
+        {% include "tienda/_bloque_productos.html" with productos=sugeridos titulo="Te puede interesar" %}
+
+        {% if nuevos %}
+        {% include "tienda/_bloque_productos.html" with productos=nuevos titulo="Nuevos lanzamientos" fecha_nota=nuevos.0.creado|date:"d/m/Y" %}
+        {% endif %}
+    </div>
+
+    {% if vistos %}{% include "tienda/_vistos_tira.html" %}{% endif %}
+</div>
+{% endblock %}

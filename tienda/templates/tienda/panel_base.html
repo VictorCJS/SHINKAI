@@ -1,23 +1,89 @@
 {% extends "tienda/base.html" %}
+{% comment %}
+Estructura común de todo el panel: menú lateral agrupado + contenido.
+Cada pantalla pone {% block panel %} y manda "seccion" desde la vista.
+{% endcomment %}
 
 {% block contenido %}
-<h1 class="mb-3">Administrar</h1>
-<ul class="nav nav-tabs flex-wrap mb-4">
-    <li class="nav-item"><a class="nav-link {% if seccion == 'inicio' %}active{% endif %}" href="{% url 'panel_inicio' %}">Resumen</a></li>
-    <li class="nav-item"><a class="nav-link {% if seccion == 'pedidos' %}active{% endif %}" href="{% url 'panel_pedidos' %}">Pedidos</a></li>
-    <li class="nav-item"><a class="nav-link {% if seccion == 'productos' %}active{% endif %}" href="{% url 'panel_productos' %}">Productos</a></li>
-    <li class="nav-item"><a class="nav-link {% if seccion == 'stock' %}active{% endif %}" href="{% url 'panel_entrada_stock' %}">Entrada de stock</a></li>
-    <li class="nav-item"><a class="nav-link {% if seccion == 'clasificacion' %}active{% endif %}" href="{% url 'panel_clasificacion' %}">Franquicias y tipos</a></li>
-    <li class="nav-item"><a class="nav-link {% if seccion == 'banners' %}active{% endif %}" href="{% url 'panel_banners' %}">Banners</a></li>
-    <li class="nav-item"><a class="nav-link {% if seccion == 'venta_fisica' %}active{% endif %}" href="{% url 'panel_venta_fisica' %}">Vender en tienda</a></li>
-    <li class="nav-item"><a class="nav-link {% if seccion == 'ventas' %}active{% endif %}" href="{% url 'panel_ventas' %}">Corte y ventas</a></li>
-    <li class="nav-item"><a class="nav-link {% if seccion == 'etiquetas' %}active{% endif %}" href="{% url 'panel_etiquetas' %}">Etiquetas</a></li>
-    <li class="nav-item"><a class="nav-link {% if seccion == 'promos' %}active{% endif %}" href="{% url 'panel_promos' %}">Códigos promo</a></li>
-    <li class="nav-item"><a class="nav-link {% if seccion == 'clientes' %}active{% endif %}" href="{% url 'panel_clientes' %}">Clientes</a></li>
-    <li class="nav-item"><a class="nav-link {% if seccion == 'cotizaciones' %}active{% endif %}" href="{% url 'panel_cotizaciones' %}">Cotizaciones</a></li>
-    <li class="nav-item"><a class="nav-link {% if seccion == 'noticias' %}active{% endif %}" href="{% url 'panel_noticias' %}">Noticias</a></li>
+<style>
+    .panel-menu { background: #fff; border: 1px solid #e3e6ea; border-radius: .75rem; padding: .5rem; }
+    .panel-menu .grupo {
+        font-size: .7rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase;
+        color: #8a929b; padding: .8rem .75rem .3rem;
+    }
+    .panel-menu .grupo:first-child { padding-top: .3rem; }
+    .panel-menu a.item {
+        display: flex; align-items: center; gap: .65rem;
+        padding: .5rem .75rem; border-radius: .5rem;
+        color: #343a40; text-decoration: none; font-size: .95rem;
+    }
+    .panel-menu a.item .bi { font-size: 1.05rem; color: #6c757d; width: 1.2rem; text-align: center; }
+    .panel-menu a.item:hover { background: #f1f3f5; }
+    .panel-menu a.item.activo { background: var(--bs-dark, #212529); color: #fff; font-weight: 600; }
+    .panel-menu a.item.activo .bi { color: #fff; }
+    .panel-contenido h4 { font-weight: 700; }
+    .panel-contenido .card { border-radius: .75rem; border-color: #e3e6ea; }
+    .panel-contenido .card-header { background: #f8f9fa; border-radius: .75rem .75rem 0 0 !important; }
+    .panel-contenido .table > :not(caption) > * > * { padding-top: .6rem; padding-bottom: .6rem; }
+</style>
 
-    <li class="nav-item"><a class="nav-link {% if seccion == 'nosotros' %}active{% endif %}" href="{% url 'panel_nosotros' %}">Nosotros</a></li>
-</ul>
-{% block panel %}{% endblock %}
+<div class="row g-3 g-lg-4">
+    <aside class="col-lg-3 col-xl-2">
+        <button class="btn btn-outline-dark w-100 d-lg-none mb-2" type="button"
+                data-bs-toggle="collapse" data-bs-target="#menu-panel">
+            <i class="bi bi-grid me-1"></i> Menú de administración
+        </button>
+        <nav class="panel-menu collapse d-lg-block" id="menu-panel" aria-label="Administración">
+
+            <a class="item {% if seccion == 'inicio' %}activo{% endif %}" href="{% url 'panel_inicio' %}">
+                <i class="bi bi-speedometer2"></i> Resumen</a>
+
+            <div class="grupo">Ventas</div>
+            <a class="item {% if seccion == 'pedidos' %}activo{% endif %}" href="{% url 'panel_pedidos' %}">
+                <i class="bi bi-box-seam"></i> Pedidos</a>
+            <a class="item {% if seccion == 'venta_fisica' %}activo{% endif %}" href="{% url 'panel_venta_fisica' %}">
+                <i class="bi bi-shop"></i> Vender en tienda</a>
+            <a class="item {% if seccion == 'ventas' %}activo{% endif %}" href="{% url 'panel_ventas' %}">
+                <i class="bi bi-cash-coin"></i> Corte y ventas</a>
+
+            <div class="grupo">Catálogo</div>
+            <a class="item {% if seccion == 'productos' %}activo{% endif %}" href="{% url 'panel_productos' %}">
+                <i class="bi bi-tags"></i> Productos</a>
+            <a class="item {% if seccion == 'preventas' %}activo{% endif %}" href="{% url 'panel_preventas' %}">
+                <i class="bi bi-hourglass-split"></i> Preventas</a>
+            <a class="item {% if seccion == 'stock' %}activo{% endif %}" href="{% url 'panel_entrada_stock' %}">
+                <i class="bi bi-upc-scan"></i> Entrada de stock</a>
+            <a class="item {% if seccion == 'etiquetas' %}activo{% endif %}" href="{% url 'panel_etiquetas' %}">
+                <i class="bi bi-printer"></i> Etiquetas</a>
+            <a class="item {% if seccion == 'clasificacion' %}activo{% endif %}" href="{% url 'panel_clasificacion' %}">
+                <i class="bi bi-diagram-3"></i> Franquicias y tipos</a>
+
+            <div class="grupo">Página de inicio</div>
+            <a class="item {% if seccion == 'banners' %}activo{% endif %}" href="{% url 'panel_banners' %}">
+                <i class="bi bi-images"></i> Banners</a>
+            <a class="item {% if seccion == 'portada' %}activo{% endif %}" href="{% url 'panel_portada' %}">
+                <i class="bi bi-grid-3x2-gap"></i> Categorías de portada</a>
+            <a class="item {% if seccion == 'noticias' %}activo{% endif %}" href="{% url 'panel_noticias' %}">
+                <i class="bi bi-megaphone"></i> Noticias</a>
+            <a class="item {% if seccion == 'nosotros' %}activo{% endif %}" href="{% url 'panel_nosotros' %}">
+                <i class="bi bi-info-circle"></i> Nosotros</a>
+
+            <div class="grupo">Clientes y promos</div>
+            <a class="item {% if seccion == 'promos' %}activo{% endif %}" href="{% url 'panel_promos' %}">
+                <i class="bi bi-percent"></i> Códigos promo</a>
+            <a class="item {% if seccion == 'clientes' %}activo{% endif %}" href="{% url 'panel_clientes' %}">
+                <i class="bi bi-people"></i> Clientes</a>
+            <a class="item {% if seccion == 'cotizaciones' %}activo{% endif %}" href="{% url 'panel_cotizaciones' %}">
+                <i class="bi bi-chat-square-text"></i> Cotizaciones</a>
+
+            <div class="grupo">Tienda</div>
+            <a class="item {% if seccion == 'configuracion' %}activo{% endif %}" href="{% url 'panel_configuracion' %}">
+                <i class="bi bi-gear"></i> Configuración</a>
+        </nav>
+    </aside>
+
+    <section class="col-lg-9 col-xl-10 panel-contenido">
+        {% block panel %}{% endblock %}
+    </section>
+</div>
 {% endblock %}

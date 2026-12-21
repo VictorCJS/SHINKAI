@@ -1,12 +1,35 @@
 {% extends "tienda/base.html" %}
 
-{% block titulo %}Pedido {{ pedido.codigo_legible|default:pedido.pk }} · Secret Store in the Hood{% endblock %}
+{% block titulo %}Pedido {{ pedido.codigo_legible|default:pedido.pk }} · {{ config_tienda.nombre }}{% endblock %}
 
 {% block contenido %}
 {% if pedido.estado == "pagado" %}
 <div class="alert alert-success">
     <h4 class="alert-heading">¡Compra completada!</h4>
     <p class="mb-0">Recibimos tu pago. Te avisaremos cuando tu pedido vaya en camino.</p>
+</div>
+{% elif pedido.estado == "anticipo_pagado" %}
+<div class="alert alert-success">
+    <h4 class="alert-heading">¡Preventa apartada!</h4>
+    <p class="mb-1">Recibimos tu anticipo de <strong>${{ pedido.monto_pagado }}</strong>.</p>
+    {% if pedido.fecha_llegada %}<p class="mb-1">Llegada estimada: <strong>{{ pedido.fecha_llegada|date:"j \d\e F \d\e Y" }}</strong></p>{% endif %}
+    <p class="mb-0">Cuando llegue te avisaremos para que pagues el resto: <strong>${{ pedido.resta_por_pagar }}</strong>.</p>
+</div>
+{% elif pedido.estado == "saldo_pendiente" %}
+<div class="alert alert-warning">
+    <h4 class="alert-heading">¡Tu preventa ya llegó!</h4>
+    <p>Paga el resto para que la enviemos: <strong>${{ pedido.monto_a_cobrar }}</strong>.</p>
+    <a href="{% url 'pagar_pedido' pedido.pk %}" class="btn btn-success">
+        Pagar con Mercado Pago{% if pedido.comision_mp %} · ${{ pedido.total_mp }}{% endif %}
+    </a>
+    {% if transferencia.clabe %}
+    <button type="button" class="btn btn-dark" data-bs-toggle="modal" data-bs-target="#modalTransferencia">
+        Pagar por transferencia · ${{ pedido.monto_a_cobrar }}
+    </button>
+    {% endif %}
+    {% if pedido.comision_mp %}
+    <p class="small text-muted mt-2 mb-0">Con Mercado Pago se suma ${{ pedido.comision_mp }} de comisión por pago en línea.</p>
+    {% endif %}
 </div>
 {% elif pedido.estado == "por_verificar" %}
 <div class="alert alert-info">
@@ -23,18 +46,22 @@
 <div class="alert alert-warning">
     <h4 class="alert-heading">¡Pedido registrado! Elige cómo pagar</h4>
     <p>Tu pedido queda apartado mientras completas el pago.</p>
+    {% if pedido.es_preventa %}
+    <p>Es una <strong>preventa</strong>: para apartarla paga hoy el anticipo de <strong>${{ pedido.monto_a_cobrar }}</strong>
+    ({{ pedido.porcentaje_anticipo }}%). El resto (${{ pedido.resta_por_pagar }}) lo pagas cuando llegue.</p>
+    {% endif %}
     <a href="{% url 'pagar_pedido' pedido.pk %}" class="btn btn-success">
         Pagar con Mercado Pago{% if pedido.comision_mp %} · ${{ pedido.total_mp }}{% endif %}
     </a>
     {% if transferencia.clabe %}
     <button type="button" class="btn btn-dark" data-bs-toggle="modal" data-bs-target="#modalTransferencia">
-        Pagar por transferencia · ${{ pedido.total }}
+        Pagar por transferencia · ${{ pedido.monto_a_cobrar }}
     </button>
     {% endif %}
     {% if pedido.comision_mp %}
     <p class="small text-muted mt-2 mb-0">
         Con Mercado Pago se suma ${{ pedido.comision_mp }} de comisión por pago en línea.
-        {% if transferencia.clabe %}Por transferencia pagas solo <strong>${{ pedido.total }}</strong>, sin comisión.{% endif %}
+        {% if transferencia.clabe %}Por transferencia pagas solo <strong>${{ pedido.monto_a_cobrar }}</strong>, sin comisión.{% endif %}
     </p>
     {% endif %}
 </div>
@@ -85,7 +112,16 @@
         <span>${{ pedido.total }}</span>
     </li>
 
-    {% if pedido.pago_id and pedido.comision %}
+    {% if pedido.es_preventa %}
+    <li class="list-group-item d-flex justify-content-between">
+        <span>Pagado</span><span>${{ pedido.monto_pagado }}</span>
+    </li>
+    {% if pedido.estado == "anticipo_pagado" or pedido.estado == "saldo_pendiente" %}
+    <li class="list-group-item d-flex justify-content-between fw-bold">
+        <span>Falta por pagar</span><span>${{ pedido.monto_a_cobrar }}</span>
+    </li>
+    {% endif %}
+    {% elif pedido.pago_id and pedido.comision %}
     <li class="list-group-item d-flex justify-content-between">
         <span>Comisión por pago en línea</span>
         <span>${{ pedido.comision }}</span>
@@ -145,7 +181,7 @@
                         <button type="button" class="btn btn-sm btn-outline-secondary"
                                 onclick="navigator.clipboard.writeText('{{ transferencia.clabe|escapejs }}')">Copiar</button>
                     </li>
-                    <li class="list-group-item"><strong>Monto exacto:</strong> ${{ pedido.total }}</li>
+                    <li class="list-group-item"><strong>Monto exacto:</strong> ${{ pedido.monto_a_cobrar }}</li>
                     <li class="list-group-item"><strong>Concepto:</strong> Pedido {{ pedido.pk }}</li>
                 </ul>
                 <p class="small text-muted">Después de transferir, escribe aquí la <strong>clave de rastreo</strong> que te da tu banco para que podamos confirmar tu pago.</p>

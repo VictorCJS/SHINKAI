@@ -1,51 +1,57 @@
 {% extends "tienda/panel_base.html" %}
-
 {% block titulo %}Administrar{% endblock %}
 
 {% block panel %}
-<div class="row g-3">
-    <div class="col-6 col-md-3">
-        <a class="text-decoration-none" href="{% url 'panel_pedidos' %}?estado=pagado">
-            <div class="card text-center h-100"><div class="card-body">
-                <div class="display-6">{{ por_enviar }}</div>
-                <div>Por enviar</div>
-            </div></div>
+<style>
+    .stat { display: block; text-decoration: none; color: inherit; border: 1px solid #e3e6ea; border-radius: .75rem;
+            background: #fff; padding: 1rem 1.1rem; height: 100%; transition: box-shadow .15s, transform .15s; }
+    .stat:hover { box-shadow: 0 .4rem 1rem rgba(0,0,0,.08); transform: translateY(-2px); color: inherit; }
+    .stat .num { font-size: 2rem; font-weight: 700; line-height: 1; }
+    .stat .etq { color: #6c757d; font-size: .9rem; margin-top: .3rem; }
+    .stat .ico { float: right; font-size: 1.6rem; opacity: .85; }
+    .stat.alerta { border-color: #f1b0b7; background: #fff5f5; }
+</style>
+
+<h4 class="mb-3">Resumen</h4>
+
+<div class="row g-3 mb-4">
+    <div class="col-6 col-xl-3">
+        <a class="stat {% if por_enviar %}alerta{% endif %}" href="{% url 'panel_pedidos' %}?estado=pagado">
+            <i class="bi bi-box-seam ico text-primary"></i>
+            <div class="num">{{ por_enviar }}</div><div class="etq">Por enviar</div>
         </a>
     </div>
-    <div class="col-6 col-md-3">
-        <a class="text-decoration-none" href="{% url 'panel_pedidos' %}?estado=enviado">
-            <div class="card text-center h-100"><div class="card-body">
-                <div class="display-6">{{ en_camino }}</div>
-                <div>Enviados / en tránsito</div>
-            </div></div>
+    <div class="col-6 col-xl-3">
+        <a class="stat" href="{% url 'panel_pedidos' %}?estado=enviado">
+            <i class="bi bi-truck ico text-info"></i>
+            <div class="num">{{ en_camino }}</div><div class="etq">Enviados / en tránsito</div>
         </a>
     </div>
-    <div class="col-6 col-md-3">
-        <a class="text-decoration-none" href="{% url 'panel_pedidos' %}?estado=pendiente">
-            <div class="card text-center h-100"><div class="card-body">
-                <div class="display-6">{{ pendientes }}</div>
-                <div>Pendientes de pago</div>
-            </div></div>
+    <div class="col-6 col-xl-3">
+        <a class="stat" href="{% url 'panel_pedidos' %}?estado=pendiente">
+            <i class="bi bi-hourglass-split ico text-warning"></i>
+            <div class="num">{{ pendientes }}</div><div class="etq">Pendientes de pago</div>
         </a>
     </div>
-        <div class="col-6 col-md-3">
-        <a class="text-decoration-none" href="{% url 'panel_pedidos' %}?estado=por_verificar">
-            <div class="card text-center h-100"><div class="card-body">
-                <div class="display-6">{{ por_verificar }}</div>
-                <div>Transferencias por verificar</div>
-            </div></div>
+    <div class="col-6 col-xl-3">
+        <a class="stat {% if por_verificar %}alerta{% endif %}" href="{% url 'panel_pedidos' %}?estado=por_verificar">
+            <i class="bi bi-bank ico text-success"></i>
+            <div class="num">{{ por_verificar }}</div><div class="etq">Transferencias por verificar</div>
         </a>
     </div>
-    <div class="col-6 col-md-3">
-        <a class="text-decoration-none" href="{% url 'panel_productos' %}">
-            <div class="card text-center h-100"><div class="card-body">
-                <div class="display-6">{{ bajo_stock }}</div>
-                <div>Con poco stock (2 o menos)</div>
-            </div></div>
+    <div class="col-6 col-xl-3">
+        <a class="stat {% if bajo_stock %}alerta{% endif %}" href="{% url 'panel_productos' %}">
+            <i class="bi bi-exclamation-triangle ico text-danger"></i>
+            <div class="num">{{ bajo_stock }}</div><div class="etq">Con poco stock (2 o menos)</div>
         </a>
     </div>
 </div>
-<div class="mt-4">
-    <a href="{% url 'panel_producto_nuevo' %}" class="btn btn-dark">+ Agregar producto</a>
+
+<h6 class="text-uppercase text-muted small mb-2">Accesos rápidos</h6>
+<div class="d-flex flex-wrap gap-2">
+    <a class="btn btn-dark" href="{% url 'panel_producto_nuevo' %}"><i class="bi bi-plus-lg me-1"></i>Agregar producto</a>
+    <a class="btn btn-outline-dark" href="{% url 'panel_entrada_stock' %}"><i class="bi bi-upc-scan me-1"></i>Entrada de stock</a>
+    <a class="btn btn-outline-dark" href="{% url 'panel_venta_fisica' %}"><i class="bi bi-shop me-1"></i>Vender en tienda</a>
+    <a class="btn btn-outline-dark" href="{% url 'panel_portada' %}"><i class="bi bi-grid-3x2-gap me-1"></i>Categorías de portada</a>
 </div>
 {% endblock %}

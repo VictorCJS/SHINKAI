@@ -1,7 +1,7 @@
 from django.contrib import admin
 
 from .models import (
-    Banner, Categoria, Franquicia, Pedido, PedidoItem, Producto, TipoProducto,Direccion,Noticia
+    Banner, Categoria, Franquicia, Pedido, PedidoItem, Producto, TipoProducto,Direccion,Noticia,CategoriaInicio
 )
 
 
@@ -101,3 +101,8 @@ class PedidoAdmin(admin.ModelAdmin):
         list_display = ("titulo", "fecha_evento", "lugar", "publicada")
         list_filter = ("publicada",)
         search_fields = ("titulo", "lugar")
+
+    @admin.register(CategoriaInicio)
+    class CategoriaInicioAdmin(admin.ModelAdmin):
+        list_display = ("nombre", "tipo", "linea", "franquicia", "orden", "activo")
+        list_editable = ("orden", "activo")

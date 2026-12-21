@@ -1,10 +1,12 @@
 from django.conf import settings
 from django.core.exceptions import ValidationError
-from django.core.validators import MinValueValidator
+from django.core.validators import MinValueValidator, MaxValueValidator
 from django.utils import timezone
 from django.db import models, transaction
 from django.db.models import F
-from decimal import Decimal,ROUND_UP
+from decimal import Decimal, ROUND_UP
+from urllib.parse import urlencode
+from django.urls import reverse
 import unicodedata
 import secrets
 from pathlib import Path
@@ -210,6 +212,13 @@ class Producto(models.Model):
         "Código de barras", max_length=50, unique=True, null=True, blank=True,
         help_text="Escanéalo con el lector o escríbelo. Si lo dejas vacío se genera uno interno.",
     )
+    es_preventa = models.BooleanField("Es preventa", default=False)
+    fecha_llegada = models.DateField("Llegada estimada", null=True, blank=True)
+    porcentaje_anticipo = models.PositiveIntegerField(
+        "Anticipo (%)", default=30,
+        validators=[MinValueValidator(1), MaxValueValidator(100)],
+        help_text="Porcentaje que paga el cliente hoy para apartar.",
+    )
 
     class Presentacion(models.TextChoices):
         CARTA = "carta", "Carta suelta"
@@ -229,11 +238,13 @@ class Producto(models.Model):
         max_digits=10, decimal_places=2, null=True, blank=True,
         validators=[MinValueValidator(Decimal("0.01"))],
     )
+
     oferta_hasta = models.DateField(null=True, blank=True)
     stock = models.PositiveIntegerField(default=0)
     imagen = models.ImageField(upload_to="productos/", blank=True)
     activo = models.BooleanField(default=True)
     creado = models.DateTimeField(auto_now_add=True)
+
     class Idioma(models.TextChoices):
         INGLES = "en", "Inglés (EE. UU.)"
         JAPONES = "jp", "Japonés"
@@ -249,6 +260,10 @@ class Producto(models.Model):
 
     def __str__(self):
         return self.nombre
+
+    @property
+    def agotado(self):
+        return self.stock <= 0
 
     def save(self, *args, **kwargs):
         super().save(*args, **kwargs)
@@ -308,6 +323,7 @@ class Banner(models.Model):
     def __str__(self):
         return self.titulo or f"Banner #{self.pk}"
 
+
 def comision_mercadopago(monto):
     """Cargo que se suma al monto para que, tras la comisión de Mercado Pago, te llegue el monto completo."""
     pct = Decimal(str(getattr(settings, "MP_COMISION_PCT", 0)))
@@ -321,6 +337,7 @@ def comision_mercadopago(monto):
     f = fija * factor
     a_cobrar = (monto + f) / (1 - p)
     return (a_cobrar - monto).quantize(Decimal("0.01"), rounding=ROUND_UP)
+
 
 class Pedido(models.Model):
     class Canal(models.TextChoices):
@@ -338,6 +355,8 @@ class Pedido(models.Model):
         ENTREGADO = "entregado", "Entregado"
         CANCELADO = "cancelado", "Cancelado"
         POR_VERIFICAR = "por_verificar", "Transferencia por verificar"
+        ANTICIPO_PAGADO = "anticipo_pagado", "Preventa: anticipo pagado"
+        SALDO_PENDIENTE = "saldo_pendiente", "Preventa: falta pagar el resto"
 
     usuario = models.ForeignKey(
         settings.AUTH_USER_MODEL, null=True, blank=True,
@@ -366,6 +385,10 @@ class Pedido(models.Model):
     codigo_promo = models.CharField(max_length=30, blank=True)
     descuento = models.DecimalField(max_digits=10, decimal_places=2, default=0)
     comision = models.DecimalField(max_digits=10, decimal_places=2, default=0)
+    es_preventa = models.BooleanField(default=False)
+    porcentaje_anticipo = models.PositiveIntegerField(default=100)
+    monto_pagado = models.DecimalField(max_digits=10, decimal_places=2, default=0)
+    fecha_llegada = models.DateField(null=True, blank=True)
 
     class Meta:
         ordering = ["-creado"]
@@ -394,12 +417,11 @@ class Pedido(models.Model):
                 if item.producto_id:
                     Producto.objects.filter(pk=item.producto_id).update(
                         stock=F("stock") + item.cantidad
-
                     )
-                    if self.codigo_promo:
-                        CodigoPromo.objects.filter(codigo=self.codigo_promo, usos__gt=0).update(
-                            usos=F("usos") - 1
-                        )
+            if self.codigo_promo:
+                CodigoPromo.objects.filter(codigo=self.codigo_promo, usos__gt=0).update(
+                    usos=F("usos") - 1
+                )
             self.estado = self.Estado.CANCELADO
             self.save(update_fields=["estado"])
         return True
@@ -411,7 +433,8 @@ class Pedido(models.Model):
     @property
     def puede_editar_envio(self):
         return self.estado in (
-            self.Estado.PENDIENTE, self.Estado.POR_VERIFICAR, self.Estado.PAGADO
+            self.Estado.PENDIENTE, self.Estado.POR_VERIFICAR, self.Estado.PAGADO,
+            self.Estado.ANTICIPO_PAGADO, self.Estado.SALDO_PENDIENTE,
         )
 
     @property
@@ -423,6 +446,11 @@ class Pedido(models.Model):
         if self.monto_recibido is None:
             return None
         return self.monto_recibido - self.total
+
+    @property
+    def subtotal_antes_descuento(self):
+        return self.total + self.descuento
+
     @property
     def base_cobro(self):
         """Lo que se cobra ahora: el anticipo si es preventa, o el total."""
@@ -435,6 +463,36 @@ class Pedido(models.Model):
     @property
     def total_mp(self):
         return self.base_cobro + self.comision_mp
+
+    @property
+    def anticipo(self):
+        """Lo que se cobra hoy: el % del total, redondeado hacia arriba."""
+        return (self.total * Decimal(self.porcentaje_anticipo) / Decimal("100")).quantize(
+            Decimal("0.01"), rounding=ROUND_UP)
+
+    @property
+    def monto_a_cobrar(self):
+        """Lo que toca pagar ahora (sin comisión): total, anticipo o saldo."""
+        if not self.es_preventa:
+            return self.total
+        if self.monto_pagado <= 0:
+            return min(self.anticipo, self.total)
+        return max(self.total - self.monto_pagado, Decimal("0"))
+
+    @property
+    def resta_por_pagar(self):
+        """Lo que faltará después del pago que toca ahora."""
+        return max(self.total - self.monto_pagado - (self.monto_a_cobrar if self.monto_pagado <= 0 else 0),
+                   Decimal("0")) if self.es_preventa else Decimal("0")
+
+    def aplicar_pago(self, monto):
+        """Suma un pago y deja el estado correcto (anticipo pagado o pagado)."""
+        self.monto_pagado = (self.monto_pagado or Decimal("0")) + Decimal(monto)
+        if self.es_preventa and self.monto_pagado < self.total:
+            self.estado = self.Estado.ANTICIPO_PAGADO
+        else:
+            self.estado = self.Estado.PAGADO
+
 
 class PedidoItem(models.Model):
     pedido = models.ForeignKey(
@@ -456,8 +514,8 @@ class PedidoItem(models.Model):
 
 
 def registrar_venta_fisica(
-    lineas, metodo_pago="", usuario=None, cliente="",
-    monto_recibido=None, referencia="",
+        lineas, metodo_pago="", usuario=None, cliente="",
+        monto_recibido=None, referencia="", codigo_promo="",
 ):
     """lineas = [(producto_id, cantidad, precio_o_None), ...]
 
@@ -502,13 +560,32 @@ def registrar_venta_fisica(
             )
             total += precio * cantidad
 
-        if metodo_pago == "efectivo":
-            if monto_recibido is not None and monto_recibido < total:
-                raise ValidationError("El monto recibido es menor al total.")
-            pedido.monto_recibido = monto_recibido if monto_recibido is not None else total
+        descuento = Decimal("0")
+        codigo_usado = ""
+        if codigo_promo:
+            promo = CodigoPromo.objects.select_for_update().filter(
+                codigo=codigo_promo.strip().upper().replace(" ", "")
+            ).first()
+            if not promo:
+                raise ValidationError("Ese código no existe.")
+            ok, motivo = promo.validar(total)
+            if not ok:
+                raise ValidationError(motivo)
+            descuento = promo.calcular(total)
+            codigo_usado = promo.codigo
+            CodigoPromo.objects.filter(pk=promo.pk).update(usos=F("usos") + 1)
 
-        pedido.total = total
-        pedido.save(update_fields=["total", "monto_recibido"])
+        total_final = total - descuento
+
+        if metodo_pago == "efectivo":
+            if monto_recibido is not None and monto_recibido < total_final:
+                raise ValidationError("El monto recibido es menor al total.")
+            pedido.monto_recibido = monto_recibido if monto_recibido is not None else total_final
+
+        pedido.total = total_final
+        pedido.descuento = descuento
+        pedido.codigo_promo = codigo_usado
+        pedido.save(update_fields=["total", "monto_recibido", "descuento", "codigo_promo"])
     return pedido
 
 
@@ -611,6 +688,7 @@ class FotoNosotros(models.Model):
     class Meta:
         ordering = ["orden", "id"]
 
+
 class ProductoVisto(models.Model):
     usuario = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="vistos"
@@ -624,6 +702,7 @@ class ProductoVisto(models.Model):
             models.UniqueConstraint(fields=["usuario", "producto"], name="visto_unico_por_usuario"),
         ]
 
+
 class CodigoPromo(models.Model):
     class Tipo(models.TextChoices):
         PORCENTAJE = "pct", "Porcentaje (%)"
@@ -631,7 +710,8 @@ class CodigoPromo(models.Model):
 
     codigo = models.CharField("Código", max_length=30, unique=True)
     tipo = models.CharField("Tipo de descuento", max_length=10, choices=Tipo.choices, default=Tipo.PORCENTAJE)
-    valor = models.DecimalField("Valor", max_digits=10, decimal_places=2, help_text="Si es porcentaje: 10 = 10%. Si es monto: pesos.")
+    valor = models.DecimalField("Valor", max_digits=10, decimal_places=2,
+                                help_text="Si es porcentaje: 10 = 10%. Si es monto: pesos.")
     minimo_compra = models.DecimalField("Compra mínima ($)", max_digits=10, decimal_places=2, default=0)
     usos_maximos = models.PositiveIntegerField("Usos máximos", null=True, blank=True, help_text="Vacío = sin límite.")
     usos = models.PositiveIntegerField("Veces usado", default=0, editable=False)
@@ -688,6 +768,7 @@ class CodigoPromo(models.Model):
             d = self.valor
         return min(d, subtotal)
 
+
 _COLOR_HEX = RegexValidator(r"^#[0-9a-fA-F]{6}$", "Usa un color con formato #RRGGBB, por ejemplo #212529.")
 
 
@@ -723,6 +804,11 @@ class ConfigTienda(models.Model):
     color_acento = models.CharField(
         "Color de acento", max_length=7, default="#0d6efd", validators=[_COLOR_HEX],
         help_text="Enlaces y botones destacados.",
+    )
+    color_encabezado = models.CharField(
+        "Color del encabezado", max_length=7, default="#808080",
+        validators=[_COLOR_HEX],
+        help_text="Barra superior de la tienda. Usa un color medio u oscuro, porque el texto es blanco.",
     )
     correo = models.EmailField("Correo de contacto", blank=True)
     telefono = models.CharField("Teléfono", max_length=30, blank=True)
@@ -787,3 +873,40 @@ class ConfigTienda(models.Model):
     @property
     def whatsapp_url(self):
         return f"https://wa.me/{self.whatsapp}" if self.whatsapp else ""
+
+    @property
+    def encabezado_oscuro(self):
+        return _oscurecer(self.color_encabezado, 0.25)
+
+
+class CategoriaInicio(models.Model):
+    nombre = models.CharField(max_length=60)
+    imagen = models.ImageField(upload_to="categorias/", blank=True)
+    tipo = models.ForeignKey("TipoProducto", null=True, blank=True, on_delete=models.SET_NULL)
+    franquicia = models.ForeignKey("Franquicia", null=True, blank=True, on_delete=models.SET_NULL)
+    linea = models.ForeignKey("Linea", null=True, blank=True, on_delete=models.SET_NULL)
+    enlace = models.CharField("Enlace manual (opcional)", max_length=300, blank=True)
+    orden = models.PositiveIntegerField(default=0)
+    activo = models.BooleanField(default=True)
+
+    class Meta:
+        ordering = ["orden", "id"]
+        verbose_name = "categoría de portada"
+        verbose_name_plural = "categorías de portada"
+
+    def __str__(self):
+        return self.nombre
+
+    @property
+    def url(self):
+        if self.enlace:
+            return self.enlace
+        params = {}
+        if self.tipo_id:
+            params["tipo"] = self.tipo_id
+        if self.franquicia_id:
+            params["franquicia"] = self.franquicia_id
+        if self.linea_id:
+            params["linea"] = self.linea_id
+        base = reverse("lista_productos")
+        return base + "?" + urlencode(params) if params else base + "?todo=1"

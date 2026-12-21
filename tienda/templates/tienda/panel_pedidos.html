@@ -3,6 +3,8 @@
 {% block titulo %}Pedidos{% endblock %}
 
 {% block panel %}
+<h4 class="mb-3">Pedidos</h4>
+
 <ul class="nav nav-pills mb-4">
     {% for valor, etiqueta, total in pestanas %}
     <li class="nav-item">
@@ -18,34 +20,66 @@
 
 {% for pedido in pedidos %}
 <div class="card mb-3">
-    <div class="card-header d-flex justify-content-between">
+    <div class="card-header d-flex justify-content-between flex-wrap gap-2">
         <span>Pedido #{{ pedido.pk }} · {{ pedido.creado|date:"d/m/Y H:i" }} · {{ pedido.usuario.username|default:"Invitado" }}</span>
-        <span class="badge bg-secondary">{{ pedido.get_estado_display }}</span>
+        <span>
+            {% if pedido.es_preventa %}<span class="badge text-bg-info">Preventa</span>{% endif %}
+            <span class="badge
+                {% if pedido.estado == 'cancelado' %}bg-danger
+                {% elif pedido.estado == 'pagado' or pedido.estado == 'entregado' %}bg-success
+                {% elif pedido.estado == 'anticipo_pagado' %}bg-primary
+                {% elif pedido.estado == 'saldo_pendiente' or pedido.estado == 'pendiente' %}bg-warning text-dark
+                {% else %}bg-secondary{% endif %}">{{ pedido.get_estado_display }}</span>
+        </span>
     </div>
     <div class="card-body">
-        <p class="mb-1"><strong>{{ pedido.nombre }}</strong> · Tel: {{ pedido.telefono }}</p>
+        <p class="mb-1"><strong>{{ pedido.nombre }}</strong> · Tel: {{ pedido.telefono }}{% if pedido.email %} · {{ pedido.email }}{% endif %}</p>
         <p class="mb-2">{{ pedido.direccion|linebreaksbr }}</p>
         <ul>
             {% for item in pedido.items.all %}
             <li>{{ item.cantidad }} x {{ item.nombre }} (${{ item.subtotal }})</li>
             {% endfor %}
         </ul>
-        <p class="fw-bold">Total: ${{ pedido.total }}</p>
-                {% if pedido.metodo_pago %}
+
+        {% if pedido.descuento %}
+        <p class="mb-1 text-success">Descuento{% if pedido.codigo_promo %} ({{ pedido.codigo_promo }}){% endif %}: −${{ pedido.descuento }}</p>
+        {% endif %}
+        <p class="fw-bold mb-1">Total: ${{ pedido.total }}</p>
+
+        {% if pedido.es_preventa %}
+        <div class="border rounded p-2 mb-2 bg-light small">
+            {% if pedido.fecha_llegada %}<div>Llegada estimada: <strong>{{ pedido.fecha_llegada|date:"d/m/Y" }}</strong></div>{% endif %}
+            {% if pedido.estado == "pendiente" or pedido.estado == "por_verificar" %}
+                <div>Anticipo a cobrar ({{ pedido.porcentaje_anticipo }}%): <strong>${{ pedido.monto_a_cobrar }}</strong></div>
+                <div>Resto después: <strong>${{ pedido.resta_por_pagar }}</strong></div>
+            {% elif pedido.estado == "anticipo_pagado" %}
+                <div>Anticipo pagado: <strong class="text-success">${{ pedido.monto_pagado }}</strong></div>
+                <div>Falta por pagar: <strong>${{ pedido.monto_a_cobrar }}</strong></div>
+                <div class="text-muted">Cuando llegue la figura, en <a href="{% url 'panel_preventas' %}">Preventas</a> pulsa «Ya llegó, cobrar saldo».</div>
+            {% elif pedido.estado == "saldo_pendiente" %}
+                <div>Anticipo pagado: <strong class="text-success">${{ pedido.monto_pagado }}</strong></div>
+                <div>Esperando el resto: <strong>${{ pedido.monto_a_cobrar }}</strong></div>
+            {% else %}
+                <div>Pagado: <strong class="text-success">${{ pedido.monto_pagado }}</strong></div>
+            {% endif %}
+        </div>
+        {% endif %}
+
+        {% if pedido.metodo_pago %}
         <p class="mb-1">
-            Pago: <strong>{{ pedido.get_metodo_pago_display }}</strong>
+            Pago: <strong>{{ pedido.metodo_pago|capfirst }}</strong>
             {% if pedido.referencia_pago %}· Referencia: <code>{{ pedido.referencia_pago }}</code>{% endif %}
         </p>
         {% endif %}
 
         {% if pedido.estado == "por_verificar" %}
         <div class="alert alert-info py-2 d-flex flex-wrap gap-2 align-items-center">
-            <span>Revisa en tu banco un depósito de <strong>${{ pedido.total }}</strong> con esa referencia.</span>
+            <span>Revisa en tu banco un depósito de <strong>${{ pedido.monto_a_cobrar }}</strong>{% if pedido.es_preventa and pedido.monto_pagado == 0 %} (anticipo){% elif pedido.es_preventa %} (resto){% endif %} con esa referencia.</span>
             <form method="post" action="{% url 'panel_resolver_transferencia' pedido.pk %}" class="d-inline">
                 {% csrf_token %}
                 <input type="hidden" name="accion" value="confirmar">
                 <button type="submit" class="btn btn-sm btn-success"
-                        onclick="return confirm('¿Ya viste el depósito completo en tu banco?');">Confirmar pago</button>
+                        onclick="return confirm('¿Ya viste el depósito de ${{ pedido.monto_a_cobrar }} en tu banco?');">Confirmar pago</button>
             </form>
             <form method="post" action="{% url 'panel_resolver_transferencia' pedido.pk %}" class="d-inline">
                 {% csrf_token %}

@@ -1,0 +1,65 @@
+{# Colores y datos de la tienda. Se incluye dentro de <head>, después de Bootstrap. #}
+{% if config_tienda.favicon %}<link rel="icon" href="{{ config_tienda.favicon.url }}">{% endif %}
+<meta name="theme-color" content="{{ config_tienda.color_principal }}">
+<style>
+    :root {
+        --bs-dark: {{ config_tienda.color_principal }};
+        --bs-dark-rgb: {{ config_tienda.rgb_principal }};
+        --bs-primary: {{ config_tienda.color_acento }};
+        --bs-primary-rgb: {{ config_tienda.rgb_acento }};
+        --bs-link-color: {{ config_tienda.color_acento }};
+        --bs-link-color-rgb: {{ config_tienda.rgb_acento }};
+        --bs-link-hover-color: {{ config_tienda.acento_oscuro }};
+        --bs-link-hover-color-rgb: {{ config_tienda.rgb_acento }};
+    }
+    .btn-dark {
+        --bs-btn-color: {{ config_tienda.texto_principal }};
+        --bs-btn-bg: {{ config_tienda.color_principal }};
+        --bs-btn-border-color: {{ config_tienda.color_principal }};
+        --bs-btn-hover-color: {{ config_tienda.texto_principal }};
+        --bs-btn-hover-bg: {{ config_tienda.principal_oscuro }};
+        --bs-btn-hover-border-color: {{ config_tienda.principal_oscuro }};
+        --bs-btn-active-color: {{ config_tienda.texto_principal }};
+        --bs-btn-active-bg: {{ config_tienda.principal_oscuro }};
+        --bs-btn-active-border-color: {{ config_tienda.principal_oscuro }};
+        --bs-btn-disabled-color: {{ config_tienda.texto_principal }};
+        --bs-btn-disabled-bg: {{ config_tienda.color_principal }};
+        --bs-btn-disabled-border-color: {{ config_tienda.color_principal }};
+    }
+    .btn-outline-dark {
+        --bs-btn-color: {{ config_tienda.color_principal }};
+        --bs-btn-border-color: {{ config_tienda.color_principal }};
+        --bs-btn-hover-color: {{ config_tienda.texto_principal }};
+        --bs-btn-hover-bg: {{ config_tienda.color_principal }};
+        --bs-btn-hover-border-color: {{ config_tienda.color_principal }};
+        --bs-btn-active-color: {{ config_tienda.texto_principal }};
+        --bs-btn-active-bg: {{ config_tienda.color_principal }};
+        --bs-btn-active-border-color: {{ config_tienda.color_principal }};
+        --bs-btn-disabled-color: {{ config_tienda.color_principal }};
+        --bs-btn-disabled-border-color: {{ config_tienda.color_principal }};
+    }
+    .btn-primary {
+        --bs-btn-color: {{ config_tienda.texto_acento }};
+        --bs-btn-bg: {{ config_tienda.color_acento }};
+        --bs-btn-border-color: {{ config_tienda.color_acento }};
+        --bs-btn-hover-color: {{ config_tienda.texto_acento }};
+        --bs-btn-hover-bg: {{ config_tienda.acento_oscuro }};
+        --bs-btn-hover-border-color: {{ config_tienda.acento_oscuro }};
+        --bs-btn-active-color: {{ config_tienda.texto_acento }};
+        --bs-btn-active-bg: {{ config_tienda.acento_oscuro }};
+        --bs-btn-active-border-color: {{ config_tienda.acento_oscuro }};
+        --bs-btn-disabled-color: {{ config_tienda.texto_acento }};
+        --bs-btn-disabled-bg: {{ config_tienda.color_acento }};
+        --bs-btn-disabled-border-color: {{ config_tienda.color_acento }};
+    }
+    .btn-outline-primary {
+        --bs-btn-color: {{ config_tienda.color_acento }};
+        --bs-btn-border-color: {{ config_tienda.color_acento }};
+        --bs-btn-hover-color: {{ config_tienda.texto_acento }};
+        --bs-btn-hover-bg: {{ config_tienda.color_acento }};
+        --bs-btn-hover-border-color: {{ config_tienda.color_acento }};
+        --bs-btn-active-color: {{ config_tienda.texto_acento }};
+        --bs-btn-active-bg: {{ config_tienda.color_acento }};
+        --bs-btn-active-border-color: {{ config_tienda.color_acento }};
+    }
+</style>

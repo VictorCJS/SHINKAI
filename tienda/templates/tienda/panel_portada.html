@@ -1,0 +1,57 @@
+{% extends "tienda/panel_base.html" %}
+{% block titulo %}Categorías de portada{% endblock %}
+
+{% block panel %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-1">
+    <h4 class="mb-0">Categorías de portada</h4>
+    <a href="{% url 'panel_portada_nueva' %}" class="btn btn-dark"><i class="bi bi-plus-lg me-1"></i>Agregar categoría</a>
+</div>
+<p class="text-muted">Son los cuadros con foto que se ven en la portada de la tienda. Cada uno lleva a un tipo, línea o franquicia.</p>
+
+<div class="row g-3">
+    {% for c in categorias %}
+    <div class="col-sm-6 col-xl-4">
+        <div class="card h-100 {% if not c.activo %}opacity-50{% endif %}">
+            {% if c.imagen %}
+                <img src="{{ c.imagen.url }}" class="card-img-top" alt="{{ c.nombre }}" style="aspect-ratio: 16/10; object-fit: cover;">
+            {% else %}
+                <div class="card-img-top bg-secondary-subtle d-flex align-items-center justify-content-center text-muted" style="aspect-ratio: 16/10;">
+                    <i class="bi bi-image fs-1"></i>
+                </div>
+            {% endif %}
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-start">
+                    <h6 class="mb-1">{{ c.nombre }}</h6>
+                    <span class="badge text-bg-light border">Orden {{ c.orden }}</span>
+                </div>
+                <div class="small text-muted">
+                    {% if c.enlace %}Enlace: {{ c.enlace }}
+                    {% else %}
+                        {% if c.tipo %}Tipo: {{ c.tipo }}{% endif %}
+                        {% if c.linea %} · Línea: {{ c.linea }}{% endif %}
+                        {% if c.franquicia %} · Franquicia: {{ c.franquicia }}{% endif %}
+                        {% if not c.tipo and not c.linea and not c.franquicia %}Todo el catálogo{% endif %}
+                    {% endif %}
+                </div>
+                {% if not c.activo %}<span class="badge text-bg-secondary mt-1">Oculta</span>{% endif %}
+            </div>
+            <div class="card-footer bg-transparent d-flex gap-1">
+                <a href="{% url 'panel_portada_editar' c.pk %}" class="btn btn-sm btn-outline-dark flex-fill">Editar</a>
+                <form method="post" action="{% url 'panel_portada_activar' c.pk %}" class="flex-fill">
+                    {% csrf_token %}
+                    <button class="btn btn-sm btn-outline-secondary w-100">{% if c.activo %}Ocultar{% else %}Mostrar{% endif %}</button>
+                </form>
+                <form method="post" action="{% url 'panel_portada_borrar' c.pk %}" onsubmit="return confirm('¿Eliminar esta categoría?');">
+                    {% csrf_token %}
+                    <button class="btn btn-sm btn-outline-danger" aria-label="Eliminar"><i class="bi bi-trash"></i></button>
+                </form>
+            </div>
+        </div>
+    </div>
+    {% empty %}
+    <div class="col-12">
+        <div class="alert alert-light border">Todavía no hay categorías. Agrega la primera con el botón de arriba.</div>
+    </div>
+    {% endfor %}
+</div>
+{% endblock %}
