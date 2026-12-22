@@ -12,6 +12,16 @@
     <div class="mb-3">
         {% if campo.name == "activo" %}
             <div class="form-check">{{ campo }} <label class="form-check-label" for="{{ campo.id_for_label }}">{{ campo.label }}</label></div>
+        {% elif campo.name == "lineas" %}
+            <label class="form-label">{{ campo.label }}</label>
+            <div class="d-flex flex-wrap gap-2">
+                {% for opcion in campo %}
+                {{ opcion.tag }}
+                <label class="btn btn-outline-dark btn-sm" for="{{ opcion.id_for_label }}">{{ opcion.choice_label }}</label>
+                {% empty %}
+                <span class="text-muted small">Todavía no hay líneas o marcas. Se crean al dar de alta productos.</span>
+                {% endfor %}
+            </div>
         {% else %}
             <label class="form-label" for="{{ campo.id_for_label }}">{{ campo.label }}</label>
             {{ campo }}

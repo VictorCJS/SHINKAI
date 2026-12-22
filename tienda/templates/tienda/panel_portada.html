@@ -26,6 +26,7 @@
                 </div>
                 <div class="small text-muted">
                     {% if c.enlace %}Enlace: {{ c.enlace }}
+                    {% elif c.lineas.all %}Incluye: {% for l in c.lineas.all %}{{ l }}{% if not forloop.last %}, {% endif %}{% endfor %}
                     {% else %}
                         {% if c.tipo %}Tipo: {{ c.tipo }}{% endif %}
                         {% if c.linea %} · Línea: {{ c.linea }}{% endif %}

@@ -624,7 +624,8 @@ class ConfigTiendaForm(forms.ModelForm):
 class CategoriaInicioForm(forms.ModelForm):
     class Meta:
         model = CategoriaInicio
-        fields = ["nombre", "imagen", "tipo", "linea", "franquicia", "enlace", "orden", "activo"]
+        fields = ["nombre", "imagen", "lineas", "tipo", "linea", "franquicia", "enlace", "orden", "activo"]
+        widgets = {"lineas": forms.CheckboxSelectMultiple}
         labels = {
             "tipo": "Lleva a este tipo",
             "linea": "o a esta línea",
@@ -633,6 +634,7 @@ class CategoriaInicioForm(forms.ModelForm):
         }
         help_texts = {
             "imagen": "Foto horizontal, de unos 800 x 500 px.",
+            "lineas": "Marca todas las marcas que quieras juntar en este cuadro (por ejemplo Figuarts, Apex…). Si marcas varias, ignora Tipo, Línea y Franquicia de abajo, salvo que quieras restringir.",
             "orden": "1 sale primero, luego 2, 3…",
             "enlace": "Solo si quieres mandar a otra página. Déjalo vacío para usar tipo, línea o franquicia.",
         }
@@ -640,7 +642,9 @@ class CategoriaInicioForm(forms.ModelForm):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         for nombre, campo in self.fields.items():
-            if nombre == "activo":
+            if nombre == "lineas":
+                campo.widget.attrs["class"] = "btn-check"
+            elif nombre == "activo":
                 campo.widget.attrs["class"] = "form-check-input"
             elif isinstance(campo.widget, forms.Select):
                 campo.widget.attrs["class"] = "form-select"

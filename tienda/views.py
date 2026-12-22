@@ -153,6 +153,7 @@ def lista_productos(request):
     tipo_actual = buscar(TipoProducto, "tipo")
     franquicia_actual = buscar(Franquicia, "franquicia")
     linea_actual = buscar(Linea, "linea")
+    grupo_actual = buscar(CategoriaInicio, "grupo")
     busqueda = request.GET.get("q", "").strip()
 
     if tipo_actual:
@@ -161,6 +162,17 @@ def lista_productos(request):
         productos = productos.filter(franquicia=franquicia_actual)
     if linea_actual:
         productos = productos.filter(linea=linea_actual)
+    if grupo_actual:
+        # Un grupo de la portada puede juntar varias líneas/marcas (Figuarts, Apex, Taito…).
+        ids = set(grupo_actual.lineas.values_list("pk", flat=True))
+        if grupo_actual.linea_id:
+            ids.add(grupo_actual.linea_id)
+        if ids:
+            productos = productos.filter(linea_id__in=ids)
+        if grupo_actual.tipo_id:
+            productos = productos.filter(tipo_id=grupo_actual.tipo_id)
+        if grupo_actual.franquicia_id:
+            productos = productos.filter(franquicia_id=grupo_actual.franquicia_id)
     if busqueda:
         productos = productos.filter(nombre__icontains=busqueda)
 
@@ -225,7 +237,7 @@ def lista_productos(request):
     solo_preventa = bool(request.GET.get("preventa"))
     if solo_preventa:
         productos = productos.filter(es_preventa=True)
-    es_inicio = not (tipo_actual or franquicia_actual or linea_actual or busqueda or ver_todo or solo_preventa)
+    es_inicio = not (tipo_actual or franquicia_actual or linea_actual or grupo_actual or busqueda or ver_todo or solo_preventa)
     limite_nuevo = timezone.now() - timedelta(days=14)
     banners = []
     nuevos = []
@@ -241,6 +253,8 @@ def lista_productos(request):
     # --- Título y páginas ---
     if solo_preventa:
         titulo_lista = "Preventas"
+    elif grupo_actual:
+        titulo_lista = grupo_actual.nombre
     elif busqueda:
         titulo_lista = f"Resultados para «{busqueda}»"
     else:
@@ -251,6 +265,7 @@ def lista_productos(request):
         "tipo": tipo_actual.pk if tipo_actual else None,
         "franquicia": franquicia_actual.pk if franquicia_actual else None,
         "linea": linea_actual.pk if linea_actual else None,
+        "grupo": grupo_actual.pk if grupo_actual else None,
         "q": busqueda,
         "todo": 1 if ver_todo else None,
         "preventa": 1 if solo_preventa else None,
@@ -2062,3 +2077,68 @@ def panel_portada_borrar(request, pk):
     get_object_or_404(CategoriaInicio, pk=pk).delete()
     messages.success(request, "Categoría eliminada.")
     return redirect("panel_portada")
+
+# ---------------------------------------------------------------
+# Catálogo para Facebook / Instagram (Meta Commerce Manager)
+# Pega esto al final de views.py
+# ---------------------------------------------------------------
+from xml.sax.saxutils import escape as _xml_escape
+
+
+def feed_meta(request):
+    """Lista pública de tus productos en el formato que pide Meta.
+    Meta la vuelve a leer sola cada cierto tiempo, así que el catálogo
+    siempre refleja tu inventario actual."""
+    base = settings.SITE_URL.rstrip("/")
+    cfg = ConfigTienda.cargar()
+    productos = (
+        Producto.objects.filter(activo=True)
+        .exclude(imagen="")
+        .select_related("franquicia", "linea", "tipo", "condicion")
+        .order_by("-creado")
+    )
+
+    def tag(nombre, valor):
+        return f"<g:{nombre}>{_xml_escape(str(valor))}</g:{nombre}>"
+
+    items = []
+    for p in productos:
+        estado_texto = (p.condicion.nombre if p.condicion_id else "").lower()
+        condicion = "used" if "usad" in estado_texto else "new"
+        if p.es_preventa and p.stock > 0:
+            disponibilidad = "preorder"
+        elif p.stock > 0:
+            disponibilidad = "in stock"
+        else:
+            disponibilidad = "out of stock"
+        marca = (p.linea.nombre if p.linea_id else "") or (p.franquicia.nombre if p.franquicia_id else "") or cfg.nombre
+        descripcion = (p.descripcion or p.nombre).strip()[:4900]
+        partes = [
+            tag("id", p.pk),
+            tag("title", p.nombre[:150]),
+            tag("description", descripcion),
+            tag("availability", disponibilidad),
+            tag("condition", condicion),
+            tag("price", f"{p.precio:.2f} MXN"),
+            tag("link", f"{base}{reverse('detalle_producto', args=[p.pk])}"),
+            tag("image_link", f"{base}{p.imagen.url}"),
+            tag("brand", marca),
+        ]
+        if p.en_oferta:
+            partes.append(tag("sale_price", f"{p.precio_final:.2f} MXN"))
+        if p.tipo_id:
+            partes.append(tag("product_type", p.tipo.nombre))
+        items.append("<item>" + "".join(partes) + "</item>")
+
+    xml = (
+        '<?xml version="1.0" encoding="utf-8"?>'
+        '<rss version="2.0" xmlns:g="http://base.google.com/ns/1.0"><channel>'
+        f"<title>{_xml_escape(cfg.nombre)}</title>"
+        f"<link>{_xml_escape(base)}</link>"
+        "<description>Catálogo de productos</description>"
+        + "".join(items) + "</channel></rss>"
+    )
+    return HttpResponse(xml, content_type="application/xml; charset=utf-8")
+
+# urls.py:
+#   path("catalogo-meta.xml", views.feed_meta, name="feed_meta"),

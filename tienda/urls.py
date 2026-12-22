@@ -86,4 +86,5 @@ path("administrar/configuracion/", views.panel_configuracion, name="panel_config
 
     path("administrar/preventas/", views.panel_preventas, name="panel_preventas"),
     path("administrar/preventas/<int:pk>/llego/", views.panel_preventa_llego, name="panel_preventa_llego"),
+path("catalogo-meta.xml", views.feed_meta, name="feed_meta"),
 ]

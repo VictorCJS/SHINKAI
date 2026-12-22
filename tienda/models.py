@@ -885,6 +885,10 @@ class CategoriaInicio(models.Model):
     tipo = models.ForeignKey("TipoProducto", null=True, blank=True, on_delete=models.SET_NULL)
     franquicia = models.ForeignKey("Franquicia", null=True, blank=True, on_delete=models.SET_NULL)
     linea = models.ForeignKey("Linea", null=True, blank=True, on_delete=models.SET_NULL)
+    lineas = models.ManyToManyField(
+        "Linea", blank=True, related_name="grupos_portada",
+        verbose_name="Líneas o marcas que incluye",
+    )
     enlace = models.CharField("Enlace manual (opcional)", max_length=300, blank=True)
     orden = models.PositiveIntegerField(default=0)
     activo = models.BooleanField(default=True)
@@ -901,6 +905,8 @@ class CategoriaInicio(models.Model):
     def url(self):
         if self.enlace:
             return self.enlace
+        if self.pk and self.lineas.exists():
+            return reverse("lista_productos") + "?" + urlencode({"grupo": self.pk})
         params = {}
         if self.tipo_id:
             params["tipo"] = self.tipo_id
